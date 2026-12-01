@@ -7,7 +7,7 @@ import { promptAction, router } from '@kit.ArkUI';
 import { common } from '@kit.AbilityKit';
 import { snapshotToFile, saveToAlbum, share } from '../CardExport';
 import { AningFox } from '@ns/uikit';
-import { tailName } from '@ns/core';
+import { tailName, StateKeys } from '@ns/core';
 import { SessionResult, loadLastSession } from '@ns/core';
 
 @Entry({ routeName: 'MemoryCard' })
@@ -40,6 +40,43 @@ struct MemoryCard {
     applyStatusBar(getContext(this), this.darkMode);
   }
 
+  private isFirstCard(): boolean {
+    const result: SessionResult | undefined = this.result;
+    return result !== undefined && result.firstSession === true && result.tailsAfter === 1;
+  }
+
+  private foxDisplayName(): string {
+    const name: string = (AppStorage.get<string>(StateKeys.FOX_NAME) ?? '阿凝').trim();
+    return name.length > 0 ? name : '阿凝';
+  }
+
+  private sealTopLeft(): string {
+    return this.isFirstCard() ? '成' : this.tailNumber();
+  }
+
+  private sealTopRight(): string {
+    return this.isFirstCard() ? '初' : '得';
+  }
+
+  private sealBottomLeft(): string {
+    return this.isFirstCard() ? '契' : '尾';
+  }
+
+  private sealBottomRight(): string {
+    return this.isFirstCard() ? '见' : '第';
+  }
+
+  private sealAccessibility(): string {
+    return this.isFirstCard() ? '初见成契' : `得第${this.tailNumber()}尾`;
+  }
+
+  private cardSubtitle(): string {
+    if (this.isFirstCard()) {
+      return `第一次和${this.foxDisplayName()}静坐的纪念。可以存进相册，也可以发给一起备考的人。`;
+    }
+    return `每长出一条尾巴，${this.foxDisplayName()}都会留一张卡。可以存进相册，也可以发给一起备考的人。`;
+  }
+
   private tailNumber(): string {
     const result: SessionResult | undefined = this.result;
     return tailName(result === undefined ? 1 : result.tailsAfter).replace('尾', '');
@@ -47,8 +84,11 @@ struct MemoryCard {
 
   private caption(): string {
     const result: SessionResult | undefined = this.result;
-    return result === undefined ? '' :
-      `与阿凝静坐${Math.round(result.practiceHoursAfter)}小时，修得第${this.tailNumber()}尾。`;
+    if (result === undefined) { return ''; }
+    if (this.isFirstCard()) {
+      return `与${this.foxDisplayName()}初次静坐 ${result.minutes} 分钟，修行自此始。`;
+    }
+    return `与${this.foxDisplayName()}静坐${Math.max(1, Math.round(result.practiceHoursAfter))}小时，修得第${this.tailNumber()}尾。`;
   }
 
   @Builder
@@ -86,16 +126,16 @@ struct MemoryCard {
                   Blank()
                   Column() {
                     Row() {
-                      this.sealCharacter(this.tailNumber())
-                      this.sealCharacter('得')
+                      this.sealCharacter(this.sealTopLeft())
+                      this.sealCharacter(this.sealTopRight())
                     }
                     Row() {
-                      this.sealCharacter('尾')
-                      this.sealCharacter('第')
+                      this.sealCharacter(this.sealBottomLeft())
+                      this.sealCharacter(this.sealBottomRight())
                     }
                   }.width(66).height(66).padding(5).justifyContent(FlexAlign.Center)
                     .border({ width: 2.5, color: $r('app.color.memo_cinnabar') }).borderRadius(7)
-                    .rotate({ angle: -4 }).accessibilityText(`得第${this.tailNumber()}尾`)
+                    .rotate({ angle: -4 }).accessibilityText(this.sealAccessibility())
                 }.width('100%').alignItems(VerticalAlign.Top)
                 AningFox({ foxSize: 210, eyesOpen: false, tails: this.result.tailsAfter })
                   .alignSelf(ItemAlign.Center).margin({ top: -14 })
@@ -115,7 +155,7 @@ struct MemoryCard {
           Column({ space: 14 }) {
             Text('一张纪念卡').fontSize(28).fontWeight(FontWeight.Bold).letterSpacing(4)
               .fontColor($r('app.color.night_text'))
-            Text('每长出一条尾巴，阿凝都会留一张卡。可以存进相册，也可以发给一起备考的人。')
+            Text(this.cardSubtitle())
               .fontSize(15).lineHeight(26).fontColor($r('app.color.night_muted')).margin({ bottom: 24 })
               Column({ space: 12 }) {
                 SaveButton({ icon: SaveIconStyle.FULL_FILLED, text: SaveDescription.SAVE_IMAGE,
@@ -209,16 +249,16 @@ struct MemoryCard {
                   Blank()
                   Column() {
                     Row() {
-                      this.sealCharacter(this.tailNumber())
-                      this.sealCharacter('得')
+                      this.sealCharacter(this.sealTopLeft())
+                      this.sealCharacter(this.sealTopRight())
                     }
                     Row() {
-                      this.sealCharacter('尾')
-                      this.sealCharacter('第')
+                      this.sealCharacter(this.sealBottomLeft())
+                      this.sealCharacter(this.sealBottomRight())
                     }
                   }.width(66).height(66).padding(5).justifyContent(FlexAlign.Center)
                     .border({ width: 2.5, color: $r('app.color.memo_cinnabar') }).borderRadius(7)
-                    .rotate({ angle: -4 }).accessibilityText(`得第${this.tailNumber()}尾`)
+                    .rotate({ angle: -4 }).accessibilityText(this.sealAccessibility())
                 }.width('100%').alignItems(VerticalAlign.Top)
                 AningFox({ foxSize: 210, eyesOpen: false, tails: this.result.tailsAfter })
                   .alignSelf(ItemAlign.Center).margin({ top: -14 })
@@ -238,7 +278,7 @@ struct MemoryCard {
           Column({ space: 14 }) {
             Text('一张纪念卡').fontSize(28).fontWeight(FontWeight.Bold).letterSpacing(4)
               .fontColor($r('app.color.night_text'))
-            Text('每长出一条尾巴，阿凝都会留一张卡。可以存进相册，也可以发给一起备考的人。')
+            Text(this.cardSubtitle())
               .fontSize(15).lineHeight(26).fontColor($r('app.color.night_muted')).margin({ bottom: 24 })
               Row({ space: 14 }) {
                 Row() {
@@ -338,16 +378,16 @@ struct MemoryCard {
                   Blank()
                   Column() {
                     Row() {
-                      this.sealCharacter(this.tailNumber())
-                      this.sealCharacter('得')
+                      this.sealCharacter(this.sealTopLeft())
+                      this.sealCharacter(this.sealTopRight())
                     }
                     Row() {
-                      this.sealCharacter('尾')
-                      this.sealCharacter('第')
+                      this.sealCharacter(this.sealBottomLeft())
+                      this.sealCharacter(this.sealBottomRight())
                     }
                   }.width(66).height(66).padding(5).justifyContent(FlexAlign.Center)
                     .border({ width: 2.5, color: $r('app.color.memo_cinnabar') }).borderRadius(7)
-                    .rotate({ angle: -4 }).accessibilityText(`得第${this.tailNumber()}尾`)
+                    .rotate({ angle: -4 }).accessibilityText(this.sealAccessibility())
                 }.width('100%').alignItems(VerticalAlign.Top)
                 AningFox({ foxSize: 210, eyesOpen: false, tails: this.result.tailsAfter })
                   .alignSelf(ItemAlign.Center).margin({ top: -14 })

@@ -133,8 +133,7 @@ export class FocusSession {
       return result;
     }
 
-    const deviation: number = present && trusted ? this.baseline.deviation(yaw) : 0;
-    const turned: boolean = trusted && present && this.baseline.ready && deviation > this.config.turnYaw;
+    // 只要检测到人脸在座，转头不强制停下计时；仅真正离座触发提醒。
     if (present && trusted) { this.baseline.push(yaw); }
 
     if (!trusted) {
@@ -147,9 +146,6 @@ export class FocusSession {
     } else if (!present) {
       this.settleTurn(result);
       this.awaySeconds++;
-    } else if (turned) {
-      this.settleAway(result);
-      this.turnedSeconds++;
     } else {
       this.settleAway(result);
       this.settleTurn(result);

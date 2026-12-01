@@ -5,7 +5,7 @@ import { applyStatusBar, Routes } from '@ns/core';
 import { curves, promptAction, router } from '@kit.ArkUI';
 import { AningFox, DecorItem, COATS, CUSHIONS, ORNAMENTS } from '@ns/uikit';
 import { Haptics } from '@ns/core';
-import { segmentProgress, tailThresholds, tailName } from '@ns/core';
+import { segmentProgress, tailThresholds, tailName, sessionCompanionNote } from '@ns/core';
 import { SessionResult, loadLastSession } from '@ns/core';
 import { LeaveBook, leaveDates, Stones } from '@ns/data';
 import { StateKeys, todayKey } from '@ns/core';
@@ -207,6 +207,48 @@ struct Done {
     .backgroundColor($r('app.color.card')).borderRadius(24).margin({ top: 10 })
   }
 
+  private companionNote(): string {
+    const result: SessionResult | undefined = this.result;
+    if (result === undefined) { return ''; }
+    const foxName: string = AppStorage.get<string>(StateKeys.FOX_NAME) ?? '阿凝';
+    return sessionCompanionNote(result.minutes, result.reachedGoal, result.firstSession === true, foxName);
+  }
+
+  private distractionSummary(includeSwitches: boolean): string {
+    const result: SessionResult | undefined = this.result;
+    if (result === undefined) { return ''; }
+    const switches: number = result.switches ?? 0;
+    if (result.distractions === 0 && result.distractionSeconds === 0) {
+      return includeSwitches && switches > 0 ? `全程静心陪伴 · 切屏 ${switches} 次` : '全程静心陪伴，无打扰';
+    }
+    return includeSwitches ?
+      `走神 ${result.distractions} 次，离开的时间不计入 · 切屏 ${switches} 次` :
+      `走神 ${result.distractions} 次，离开的时间不计入`;
+  }
+
+  private primaryActionLabel(): string {
+    const result: SessionResult | undefined = this.result;
+    if (result === undefined) { return '完成'; }
+    if (result.tailsAfter > result.tailsBefore) { return '收下新尾'; }
+    if (result.firstSession === true) { return '收下初见纪念卡'; }
+    return '完成';
+  }
+
+  private handlePrimaryAction(): void {
+    const result: SessionResult | undefined = this.result;
+    if (result !== undefined && result.tailsAfter > result.tailsBefore) {
+      router.replaceNamedRoute({ name: Routes.NEW_TAIL }).catch((e: Object): void => {
+        hilog.error(0x0000, 'Focus', '页面跳转失败：%{public}s', String(e));
+      });
+    } else if (result !== undefined && result.firstSession === true) {
+      router.replaceNamedRoute({ name: Routes.MEMORY_CARD }).catch((e: Object): void => {
+        hilog.error(0x0000, 'Focus', '页面跳转失败：%{public}s', String(e));
+      });
+    } else {
+      router.back();
+    }
+  }
+
   private tailLabel(): string {
     const result: SessionResult | undefined = this.result;
     if (result === undefined) {
@@ -309,8 +351,10 @@ struct Done {
                     .maxLines(1).fontWeight(FontWeight.Bold).fontFeature('"tnum" on').fontColor($r('app.color.ink'))
                   Text('分钟').fontSize(26).fontColor($r('app.color.ink')).margin({ bottom: 20 })
                 }.alignItems(VerticalAlign.Bottom)
-                Text(`走神 ${this.result.distractions} 次，离开的时间不计入 · 切屏 ${this.result.switches ?? 0} 次`)
+                Text(this.distractionSummary(true))
                   .fontSize(15).fontColor($r('app.color.muted'))
+                Text(this.companionNote())
+                  .fontSize(15).lineHeight(24).fontColor($r('app.color.ink'))
                 Text(`修为 +${this.result.gain}`).fontSize(22).fontWeight(FontWeight.Bold)
                   .fontColor($r('app.color.ink')).margin({ top: 18 })
                 Text(this.tailLabel()).fontSize(13).fontColor($r('app.color.muted'))
@@ -347,17 +391,10 @@ struct Done {
                   .border({ width: 1, color: $r('app.color.line') })
                 .clickEffect({ level: ClickEffectLevel.LIGHT })
                 .onClick((): void => { this.shareToday(); })
-              Button(this.result.tailsAfter > this.result.tailsBefore ? '继续' : '完成', { type: ButtonType.Capsule })
+              Button(this.primaryActionLabel(), { type: ButtonType.Capsule })
                 .width('100%').height(56).backgroundColor(Color.Transparent).fontColor($r('app.color.muted'))
                 .clickEffect({ level: ClickEffectLevel.LIGHT }).onClick((): void => {
-                const result: SessionResult | undefined = this.result;
-                if (result !== undefined && result.tailsAfter > result.tailsBefore) {
-                  router.replaceNamedRoute({ name: Routes.NEW_TAIL }).catch((e: Object): void => {
-                  hilog.error(0x0000, 'Focus', '页面跳转失败：%{public}s', String(e));
-                });
-                } else {
-                  router.back();
-                }
+                this.handlePrimaryAction();
               })
 
           } else {
@@ -410,8 +447,10 @@ struct Done {
                     .maxLines(1).fontWeight(FontWeight.Bold).fontFeature('"tnum" on').fontColor($r('app.color.ink'))
                   Text('分钟').fontSize(26).fontColor($r('app.color.ink')).margin({ bottom: 20 })
                 }.alignItems(VerticalAlign.Bottom)
-                Text(`走神 ${this.result.distractions} 次，离开的时间不计入 · 切屏 ${this.result.switches ?? 0} 次`)
+                Text(this.distractionSummary(true))
                   .fontSize(15).fontColor($r('app.color.muted'))
+                Text(this.companionNote())
+                  .fontSize(15).lineHeight(24).fontColor($r('app.color.ink'))
                 Text(`修为 +${this.result.gain}`).fontSize(22).fontWeight(FontWeight.Bold)
                   .fontColor($r('app.color.ink')).margin({ top: 18 })
                 Text(this.tailLabel()).fontSize(13).fontColor($r('app.color.muted'))
@@ -450,17 +489,10 @@ struct Done {
                 .clickEffect({ level: ClickEffectLevel.LIGHT })
                 .onClick((): void => { this.shareToday(); })
               }.width('100%')
-              Button(this.result.tailsAfter > this.result.tailsBefore ? '继续' : '完成', { type: ButtonType.Capsule })
+              Button(this.primaryActionLabel(), { type: ButtonType.Capsule })
                 .width('100%').height(56).backgroundColor($r('app.color.paper')).fontColor($r('app.color.muted'))
                 .clickEffect({ level: ClickEffectLevel.LIGHT }).onClick((): void => {
-                const result: SessionResult | undefined = this.result;
-                if (result !== undefined && result.tailsAfter > result.tailsBefore) {
-                  router.replaceNamedRoute({ name: Routes.NEW_TAIL }).catch((e: Object): void => {
-                  hilog.error(0x0000, 'Focus', '页面跳转失败：%{public}s', String(e));
-                });
-                } else {
-                  router.back();
-                }
+                this.handlePrimaryAction();
               })
 
           } else {
@@ -512,8 +544,10 @@ struct Done {
                   .fontFeature('"tnum" on').fontColor($r('app.color.ink'))
                 Text('分钟').fontSize(18).fontColor($r('app.color.ink')).margin({ bottom: 10 })
               }.alignItems(VerticalAlign.Bottom)
-              Text(`走神 ${this.result.distractions} 次，离开的时间不计入`)
+              Text(this.distractionSummary(false))
                 .fontSize(14).fontColor($r('app.color.muted')).margin({ top: 4 })
+              Text(this.companionNote())
+                .fontSize(14).lineHeight(22).fontColor($r('app.color.ink')).margin({ top: 8 })
               if ((this.result.switches ?? 0) > 0) {
                 Text(`切屏 ${this.result.switches ?? 0} 次`).fontSize(14)
                   .fontColor($r('app.color.muted')).margin({ top: 4 })
@@ -531,15 +565,10 @@ struct Done {
                 this.stonesCard()
               }
               Blank().height(12).layoutWeight(1)
-              Button(this.result.tailsAfter > this.result.tailsBefore ? '继续' : '完成', { type: ButtonType.Capsule })
+              Button(this.primaryActionLabel(), { type: ButtonType.Capsule })
                 .width('100%').height(56).backgroundColor($r('app.color.ink')).fontColor($r('app.color.on_ink'))
                 .clickEffect({ level: ClickEffectLevel.LIGHT }).onClick(() => {
-                const result: SessionResult | undefined = this.result;
-                if (result !== undefined && result.tailsAfter > result.tailsBefore) {
-                  router.replaceNamedRoute({ name: Routes.NEW_TAIL });
-                } else {
-                  router.back();
-                }
+                this.handlePrimaryAction();
               })
               if (this.breakMinutes > 0) {
                 Button(`休息 ${this.breakMinutes} 分钟`).width('100%').height(48).margin({ top: 6 })

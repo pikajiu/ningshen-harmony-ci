@@ -57,9 +57,14 @@ test('SessionResult saveLastSession/loadLastSession validates fields strictly', 
     tailsAfter: 2,
     practiceHoursAfter: 12.5,
     goalTotalHours: 500,
+    firstSession: true,
   };
   saveLastSession(valid);
   assert.deepEqual(loadLastSession(), valid);
+
+  // Invalid: firstSession not boolean
+  memoryStore.set('lastSession', JSON.stringify({ ...valid, firstSession: 'yes' }));
+  assert.equal(loadLastSession(), undefined);
 
   // Invalid: minutes < 5
   memoryStore.set('lastSession', JSON.stringify({ ...valid, minutes: 3 }));

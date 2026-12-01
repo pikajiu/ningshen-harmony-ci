@@ -6,7 +6,11 @@ import { hilog } from '@kit.PerformanceAnalysisKit';
 import { todayKey, Routes } from '@ns/core';
 import { DayTotal, StudyStore } from '@ns/data';
 import { PickerSheet } from './PickerSheet';
-import { formatHours, hoursToNextTail, tailName, tailThresholds, tailsAt, MAX_TAILS } from '@ns/core';
+import { formatHours, hoursToNextTail, tailName, tailThresholds, tailsAt, MAX_TAILS, foxTouchLine, Haptics } from '@ns/core';
+
+interface GoalStepParams {
+  step: string;
+}
 
 const WEEKDAYS: string[] = ['周日', '周一', '周二', '周三', '周四', '周五', '周六'];
 
@@ -42,6 +46,8 @@ export struct HomeView {
   @StorageLink('subject') subject: string = '行测';
   @StorageLink('pomodoroMinutes') pomodoroMinutes: number = 25;
   @StorageLink('foxName') foxName: string = '阿凝';
+  @State foxNoteIndex: number = -1;
+  @State foxScale: number = 1;
   private examSegments: number[] = [0, 1, 2, 3, 4, 5, 6, 7, 8];
   private refreshVersion: number = 0;
 
@@ -245,6 +251,26 @@ export struct HomeView {
     router.pushNamedRoute({ name: name }).catch((e: Object): void => {
       hilog.error(0x0000, 'HomeView', '打开页面失败：%{public}s', String(e));
     });
+  }
+
+  private openGoalSetup(): void {
+    const params: GoalStepParams = { step: 'goal' };
+    router.pushNamedRoute({ name: Routes.ONBOARDING, params: params }).catch((e: Object): void => {
+      hilog.error(0x0000, 'HomeView', '打开目标设置失败：%{public}s', String(e));
+    });
+  }
+
+  private touchFox(): void {
+    this.foxNoteIndex = this.foxNoteIndex + 1;
+    Haptics.light();
+    animateTo({ duration: 140, curve: Curve.EaseOut }, (): void => {
+      this.foxScale = 1.05;
+    });
+    setTimeout((): void => {
+      animateTo({ duration: 220, curve: Curve.EaseInOut }, (): void => {
+        this.foxScale = 1;
+      });
+    }, 150);
   }
 
   private weekVersion: number = 0;
@@ -457,8 +483,15 @@ export struct HomeView {
               AningFox({ tails: this.tails(), foxSize: this.foxDiameter() - 28, breathing: true })
             }.width(this.foxDiameter()).height(this.foxDiameter()).borderRadius(this.foxDiameter() / 2).backgroundColor($r('app.color.paper'))
               .border({ width: 1, color: $r('app.color.circle_outline') })
+              .scale({ x: this.foxScale, y: this.foxScale })
+              .accessibilityText(`轻触${this.foxName}互动`)
+              .onClick((): void => this.touchFox())
             Text(`${this.foxName} · ${tailName(this.tails())}　${this.nextText()}`)
               .fontSize(15).fontColor($r('app.color.muted'))
+            if (this.foxNoteIndex >= 0) {
+              Text(foxTouchLine(this.foxNoteIndex, this.foxName))
+                .fontSize(14).fontColor($r('app.color.ink')).textAlign(TextAlign.Center)
+            }
           }.width('100%').layoutWeight(1).justifyContent(FlexAlign.Center)
           this.widePicker()
         }.layoutWeight(1).constraintSize({ minHeight: Math.max(800, this.wideContentHeight - 80) })
@@ -479,6 +512,10 @@ export struct HomeView {
                 }, (segment: number): string => `${segment}`)
               }.width('100%')
               Text(this.nextText()).fontSize(13).fontColor($r('app.color.muted'))
+              if (this.goalExamName.length === 0) {
+                Text('设定考试倒计时 ›').fontSize(13).fontColor($r('app.color.ink'))
+                  .margin({ top: 4 }).onClick((): void => this.openGoalSetup())
+              }
             }.width('100%').padding(30).borderRadius(28).backgroundColor($r('app.color.card'))
           }
           this.wideWeek()
@@ -606,8 +643,15 @@ export struct HomeView {
               AningFox({ tails: this.tails(), foxSize: 272, breathing: true })
             }.width(300).height(300).borderRadius(150).backgroundColor($r('app.color.paper'))
               .border({ width: 1, color: $r('app.color.circle_outline') })
+              .scale({ x: this.foxScale, y: this.foxScale })
+              .accessibilityText(`轻触${this.foxName}互动`)
+              .onClick((): void => this.touchFox())
             Text(`${this.foxName} · ${tailName(this.tails())}　${this.nextText()}`)
               .fontSize(15).fontColor($r('app.color.muted'))
+            if (this.foxNoteIndex >= 0) {
+              Text(foxTouchLine(this.foxNoteIndex, this.foxName))
+                .fontSize(14).fontColor($r('app.color.ink')).textAlign(TextAlign.Center)
+            }
           }.width('100%').justifyContent(FlexAlign.Center)
           this.tallPicker()
         }.width('100%').padding({ top: 36, left: 40, right: 40, bottom: 32 })
@@ -630,6 +674,10 @@ export struct HomeView {
                 }, (segment: number): string => `${segment}`)
               }.width('100%')
               Text(this.nextText()).fontSize(13).fontColor($r('app.color.muted'))
+              if (this.goalExamName.length === 0) {
+                Text('设定考试倒计时 ›').fontSize(13).fontColor($r('app.color.ink'))
+                  .margin({ top: 4 }).onClick((): void => this.openGoalSetup())
+              }
             }.width('100%').padding(30).borderRadius(28).backgroundColor($r('app.color.card'))
           }
           }.layoutWeight(1)
@@ -754,30 +802,45 @@ export struct HomeView {
 
             Blank().layoutWeight(1)
 
-            Row({ space: 12 }) {
-              AningFox({ tails: this.tails(), foxSize: 60, breathing: true })
-              Column({ space: 2 }) {
-                Text(`${this.foxName} · ${tailName(this.tails())}`)
-                  .fontSize(15)
-                  .fontWeight(FontWeight.Medium)
-                  .fontColor($r('app.color.ink'))
-                Text(this.nextText())
+            Column({ space: 8 }) {
+              if (this.foxNoteIndex >= 0) {
+                Text(foxTouchLine(this.foxNoteIndex, this.foxName))
                   .fontSize(13)
                   .fontColor($r('app.color.muted'))
+                  .width('100%')
+                  .padding({ left: 4 })
               }
-                .alignItems(HorizontalAlign.Start)
-                .layoutWeight(1)
-              Text('›')
-                .fontSize(18)
-                .fontColor($r('app.color.muted'))
-            }
-              .width('100%')
-              .padding({ top: 10, bottom: 10, left: 8, right: 16 })
-              .borderRadius(20)
-              .backgroundColor($r('app.color.card'))
-              .clickEffect({ level: ClickEffectLevel.LIGHT })
-              .accessibilityText('查看阿凝的修行进度')
-              .onClick(() => this.onOpenPractice())
+              Row({ space: 12 }) {
+                Stack() {
+                  AningFox({ tails: this.tails(), foxSize: 60, breathing: true })
+                }
+                  .scale({ x: this.foxScale, y: this.foxScale })
+                  .accessibilityText(`轻触${this.foxName}互动`)
+                  .onClick((): void => this.touchFox())
+                Column({ space: 2 }) {
+                  Text(`${this.foxName} · ${tailName(this.tails())}`)
+                    .fontSize(15)
+                    .fontWeight(FontWeight.Medium)
+                    .fontColor($r('app.color.ink'))
+                  Text(this.nextText())
+                    .fontSize(13)
+                    .fontColor($r('app.color.muted'))
+                }
+                  .alignItems(HorizontalAlign.Start)
+                  .layoutWeight(1)
+                  .onClick(() => this.onOpenPractice())
+                Text('›')
+                  .fontSize(18)
+                  .fontColor($r('app.color.muted'))
+                  .onClick(() => this.onOpenPractice())
+              }
+                .width('100%')
+                .padding({ top: 10, bottom: 10, left: 8, right: 16 })
+                .borderRadius(20)
+                .backgroundColor($r('app.color.card'))
+                .clickEffect({ level: ClickEffectLevel.LIGHT })
+                .accessibilityText('查看阿凝的修行进度')
+            }.width('100%')
           }.width('100%')
             .constraintSize({ maxWidth: CONTENT_MAX_WIDTH, minHeight: this.contentHeight })
             .padding({ top: this.showExamCard() ? 28 : 64, left: 24, right: 24, bottom: 16 })

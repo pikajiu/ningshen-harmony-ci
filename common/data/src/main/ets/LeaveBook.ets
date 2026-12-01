@@ -1,7 +1,6 @@
 import { hilog } from '@kit.PerformanceAnalysisKit';
 import { StateKeys, todayKey } from '@ns/core';
-import { HOURS_PER_LEAVE_DAY, MAX_LEAVE_DAYS, DIM_AFTER_IDLE_DAYS,
-  LOSE_TAIL_AFTER_IDLE_DAYS, tailsAt, tailThresholds } from '@ns/core';
+import { HOURS_PER_LEAVE_DAY, MAX_LEAVE_DAYS, DIM_AFTER_IDLE_DAYS } from '@ns/core';
 import { StudyStore } from './StudyStore';
 
 const parseDay = (day: string): Date | undefined => {
@@ -161,22 +160,11 @@ export class LeaveBook {
         return;
       }
       const idleDays: number = idleDaysBetween(lastStudied, today, leaveDates());
+      // 1.4.0 起取消退尾惩罚：3 天未学仅尾巴变暗，完成任意一轮专注立刻重新点亮。
       AppStorage.setOrCreate<boolean>(StateKeys.FOX_DIM, idleDays >= DIM_AFTER_IDLE_DAYS);
       if (AppStorage.get<string>(StateKeys.DECAY_RUN_START) !== lastStudied) {
         AppStorage.setOrCreate<string>(StateKeys.DECAY_RUN_START, lastStudied);
         AppStorage.setOrCreate<number>(StateKeys.DECAY_LOST, 0);
-      }
-      const shouldLose: number = Math.floor(idleDays / LOSE_TAIL_AFTER_IDLE_DAYS);
-      let lost: number = AppStorage.get<number>(StateKeys.DECAY_LOST) ?? 0;
-      const thresholds: number[] = tailThresholds(AppStorage.get<number>(StateKeys.GOAL_TOTAL_HOURS) ?? 500);
-      while (lost < shouldLose) {
-        const hours: number = AppStorage.get<number>(StateKeys.PRACTICE_HOURS) ?? 0;
-        const tails: number = tailsAt(hours, thresholds);
-        if (tails > 1) {
-          AppStorage.setOrCreate<number>(StateKeys.PRACTICE_HOURS, thresholds[tails - 2]);
-        }
-        lost++;
-        AppStorage.setOrCreate<number>(StateKeys.DECAY_LOST, lost);
       }
     } catch (e) {
       log(e);

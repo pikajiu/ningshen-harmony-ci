@@ -1,16 +1,17 @@
 /**
- * 修行规则（对应《凝神 设计纲要》第三节）
+ * 修行规则（1.4.0 调整版）
  *
- * - 第一条尾巴开局就有；后八条按 2、3、3、4、4、5、5、6 的比例分配总修为，前快后慢。
+ * - 第一条尾巴开局就有；第二尾提前至最多 1.5 小时（前 1–2 天即可长出），后七条按前快后慢分配剩余修为。
  * - 有效专注 1 分钟 = 1 点修为；完成每日目标当天 +10%；连续打卡 7 天起 +5%，14 天起 +10%。
- * - 连续 3 天没学：尾巴变暗；连续 7 天没学：退一条尾巴（一尾不再退）。
+ * - 连续 3 天没学：尾巴变暗（学一轮立刻重新点亮）；不再退尾。
  * - 每学满 10 小时换 1 天假，最多存 7 天。
  */
 
-const TAIL_WEIGHTS: number[] = [2, 3, 3, 4, 4, 5, 5, 6];
+const REMAINING_TAIL_WEIGHTS: number[] = [3, 3, 4, 4, 5, 5, 6];
 
 export const MAX_TAILS: number = 9;
 export const DEFAULT_LONG_TERM_HOURS: number = 500;
+export const EARLY_SECOND_TAIL_HOURS: number = 1.5;
 export const MIN_COUNTED_MINUTES: number = 5;
 export const HOURS_PER_LEAVE_DAY: number = 10;
 export const MAX_LEAVE_DAYS: number = 7;
@@ -36,15 +37,19 @@ export function totalHoursForExam(today: Date, examDate: Date, dailyHours: numbe
   return days * dailyHours;
 }
 
-/** 返回 9 个值：第 n 条尾巴需要的累计小时数（下标 0 = 一尾 = 0 小时） */
+/** 返回 9 个值：第 n 条尾巴需要的累计小时数（下标 0 = 一尾 = 0 小时，下标 1 = 二尾最多 1.5 小时） */
 export function tailThresholds(totalHours: number): number[] {
-  const weightSum: number = TAIL_WEIGHTS.reduce((a: number, b: number) => a + b, 0);
-  const unit: number = totalHours / weightSum;
-  const result: number[] = [0];
-  let acc: number = 0;
-  for (let i = 0; i < TAIL_WEIGHTS.length; i++) {
-    acc += TAIL_WEIGHTS[i] * unit;
-    result.push(Math.round(acc * 10) / 10);
+  const safeTotal: number = Math.max(1, totalHours);
+  const second: number = Math.round(Math.min(EARLY_SECOND_TAIL_HOURS, safeTotal * 2 / 32) * 10) / 10;
+  const remaining: number = Math.max(0, safeTotal - second);
+  const weightSum: number = REMAINING_TAIL_WEIGHTS.reduce((a: number, b: number) => a + b, 0);
+  const unit: number = remaining / weightSum;
+  const result: number[] = [0, second];
+  let acc: number = second;
+  for (let i = 0; i < REMAINING_TAIL_WEIGHTS.length; i++) {
+    acc += REMAINING_TAIL_WEIGHTS[i] * unit;
+    const isLast: boolean = i === REMAINING_TAIL_WEIGHTS.length - 1;
+    result.push(isLast ? Math.round(safeTotal * 10) / 10 : Math.round(acc * 10) / 10);
   }
   return result;
 }
@@ -115,4 +120,40 @@ export function formatHours(hours: number): string {
     return `${h} 小时`;
   }
   return `${h} 小时 ${m} 分`;
+}
+
+const FOX_TOUCH_LINES: string[] = [
+  '案头茶已温好，随时可以开始',
+  '不用着急，先安静坐下二十五分钟',
+  '你翻书的时候，我会乖乖守在旁边',
+  '今日也一起攒一点修为吧',
+  '累了就歇一会儿，回来我还在蒲团上',
+  '静心片刻，杂念自己就会散开'
+];
+
+/** 点击首页白狐时的伴读轻语 */
+export function foxTouchLine(index: number, foxName: string): string {
+  const safeIndex: number = Math.abs(Math.floor(index)) % FOX_TOUCH_LINES.length;
+  const name: string = foxName.trim().length > 0 ? foxName.trim() : '阿凝';
+  return `${name}：「${FOX_TOUCH_LINES[safeIndex]}」`;
+}
+
+/** 专注结算页的专属伴读反馈 */
+export function sessionCompanionNote(
+  minutes: number,
+  reachedGoal: boolean,
+  firstSession: boolean,
+  foxName: string
+): string {
+  const name: string = foxName.trim().length > 0 ? foxName.trim() : '阿凝';
+  if (firstSession) {
+    return `${name}记下了你们一起静坐的第一轮，收好这张初见纪念卡吧。`;
+  }
+  if (reachedGoal) {
+    return `今天的修行功课已经圆满了，${name}替你收好印记，好好歇一歇。`;
+  }
+  if (minutes >= 45) {
+    return `一口气静坐了 ${minutes} 分钟，心定下来的时候，时间走得真稳。`;
+  }
+  return `又稳稳陪你走过 ${minutes} 分钟，喝口水，准备好了我们再继续。`;
 }

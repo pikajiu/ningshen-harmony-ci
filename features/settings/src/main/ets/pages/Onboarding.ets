@@ -32,7 +32,7 @@ struct Onboarding {
   @State hasExam: boolean = true;
   @State examName: string = '考公';
   @State examDate: Date = new Date();
-  @State dailyHours: number = 4;
+  @State dailyHours: number = 2;
   @State longTermHours: number = DEFAULT_LONG_TERM_HOURS;
   private editing: boolean = false;
   private newCycle: boolean = false;
@@ -110,6 +110,18 @@ struct Onboarding {
     });
   }
 
+  private quickStart(): void {
+    const name: string = this.foxName.trim();
+    AppStorage.setOrCreate<string>(StateKeys.FOX_NAME, name.length > 0 ? name : '阿凝');
+    AppStorage.setOrCreate<string>(StateKeys.GOAL_EXAM_NAME, '');
+    AppStorage.setOrCreate<string>(StateKeys.GOAL_EXAM_DATE, '');
+    AppStorage.setOrCreate<number>(StateKeys.GOAL_TOTAL_HOURS, DEFAULT_LONG_TERM_HOURS);
+    AppStorage.setOrCreate<number>(StateKeys.DAILY_GOAL_HOURS, 2);
+    AppStorage.setOrCreate<boolean>(StateKeys.ONBOARDED, true);
+    AppStorage.setOrCreate<string>(StateKeys.GOAL_START_DATE, todayKey(new Date()));
+    router.replaceUrl({ url: 'pages/Index' });
+  }
+
   private finish(): void {
     const name: string = this.foxName.trim();
     AppStorage.setOrCreate<string>(StateKeys.FOX_NAME, name.length > 0 ? name : '阿凝');
@@ -151,7 +163,12 @@ struct Onboarding {
         .fontColor($r('app.color.ink')).backgroundColor($r('app.color.card'))
         .border({ width: 1.5, color: $r('app.color.line'), radius: 14 })
         .margin({ top: 8, bottom: 16 }).onChange((value: string) => { this.foxName = value; })
-      this.primaryButton('下一步：定一个修行目标', () => { this.step = 'goal'; })
+      this.primaryButton('开始静坐修行', () => { this.quickStart(); })
+      Button('我有考试，先设定倒计时 ›', { type: ButtonType.Capsule })
+        .width('100%').height(48).fontSize(14).margin({ top: 8 })
+        .backgroundColor(Color.Transparent).fontColor($r('app.color.muted'))
+        .clickEffect({ level: ClickEffectLevel.LIGHT })
+        .onClick(() => { this.step = 'goal'; })
     }.width('100%').padding({ top: 72, left: 28, right: 28, bottom: 36 })
   }
 
@@ -294,7 +311,12 @@ struct Onboarding {
             TextInput({ text: this.foxName, placeholder: '阿凝' }).height(60).fontSize(20)
               .fontColor($r('app.color.ink')).backgroundColor($r('app.color.card'))
               .onChange((value: string): void => { this.foxName = value; })
-            this.primaryButton('下一步：定一个修行目标', (): void => { this.step = 'goal'; })
+            this.primaryButton('开始静坐修行', (): void => { this.quickStart(); })
+            Button('我有考试，先设定倒计时 ›', { type: ButtonType.Capsule })
+              .width('100%').height(48).fontSize(15)
+              .backgroundColor(Color.Transparent).fontColor($r('app.color.muted'))
+              .clickEffect({ level: ClickEffectLevel.LIGHT })
+              .onClick((): void => { this.step = 'goal'; })
           }.width('100%').alignItems(HorizontalAlign.Start).padding({ top: 120, bottom: 40 })
         } else { this.wideGoalStep() }
       }.width('46%').height('100%').scrollBar(BarState.Off)
@@ -436,7 +458,12 @@ struct Onboarding {
             TextInput({ text: this.foxName, placeholder: '阿凝' }).height(60).fontSize(20)
               .fontColor($r('app.color.ink')).backgroundColor($r('app.color.card'))
               .onChange((value: string): void => { this.foxName = value; })
-            this.primaryButton('下一步：定一个修行目标', (): void => { this.step = 'goal'; })
+            this.primaryButton('开始静坐修行', (): void => { this.quickStart(); })
+            Button('我有考试，先设定倒计时 ›', { type: ButtonType.Capsule })
+              .width('100%').height(48).fontSize(15)
+              .backgroundColor(Color.Transparent).fontColor($r('app.color.muted'))
+              .clickEffect({ level: ClickEffectLevel.LIGHT })
+              .onClick((): void => { this.step = 'goal'; })
           }.width('100%').alignItems(HorizontalAlign.Start).padding({ top: 12, bottom: 12 })
         } else { this.tallGoalStep() }
         if (this.step !== 'name') {

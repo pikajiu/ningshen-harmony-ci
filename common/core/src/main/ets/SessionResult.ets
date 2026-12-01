@@ -14,6 +14,8 @@
   tailsAfter: number;
   practiceHoursAfter: number;
   goalTotalHours: number;
+  /** 是否为首次完成有效专注（用于触发首日初见纪念卡） */
+  firstSession?: boolean;
 }
 
 export function saveLastSession(result: SessionResult): void {
@@ -50,7 +52,8 @@ export function loadLastSession(): SessionResult | undefined {
       result.tailsAfter < result.tailsBefore || result.tailsAfter > 9 ||
       typeof result.practiceHoursAfter !== 'number' || !Number.isFinite(result.practiceHoursAfter) ||
       result.practiceHoursAfter < 0 || typeof result.goalTotalHours !== 'number' ||
-      !Number.isFinite(result.goalTotalHours) || result.goalTotalHours <= 0) {
+      !Number.isFinite(result.goalTotalHours) || result.goalTotalHours <= 0 ||
+      (result.firstSession !== undefined && typeof result.firstSession !== 'boolean')) {
       return undefined;
     }
     return result;

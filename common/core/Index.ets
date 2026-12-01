@@ -1,7 +1,7 @@
 // 公共基础层：状态键与持久化、修行规则、系统栏、振动、声音、路由名
 export { StateKeys, initAppState, resetAppState, todayKey, resetTodayIfNewDay } from './src/main/ets/AppState';
 export { Haptics } from './src/main/ets/Haptics';
-export { MAX_TAILS, DEFAULT_LONG_TERM_HOURS, MIN_COUNTED_MINUTES, HOURS_PER_LEAVE_DAY, MAX_LEAVE_DAYS, DIM_AFTER_IDLE_DAYS, LOSE_TAIL_AFTER_IDLE_DAYS, tailName, clampTails, totalHoursForExam, tailThresholds, tailsAt, hoursToNextTail, segmentProgress, minutesToGain, leaveDaysEarned, formatHours } from './src/main/ets/Practice';
+export { MAX_TAILS, DEFAULT_LONG_TERM_HOURS, EARLY_SECOND_TAIL_HOURS, MIN_COUNTED_MINUTES, HOURS_PER_LEAVE_DAY, MAX_LEAVE_DAYS, DIM_AFTER_IDLE_DAYS, LOSE_TAIL_AFTER_IDLE_DAYS, tailName, clampTails, totalHoursForExam, tailThresholds, tailsAt, hoursToNextTail, segmentProgress, minutesToGain, leaveDaysEarned, formatHours, foxTouchLine, sessionCompanionNote } from './src/main/ets/Practice';
 export { Routes } from './src/main/ets/Routes';
 export { SessionResult, saveLastSession, loadLastSession } from './src/main/ets/SessionResult';
 export { SoundPlayer } from './src/main/ets/SoundPlayer';

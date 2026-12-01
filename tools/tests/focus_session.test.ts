@@ -153,3 +153,18 @@ test('FocusSession timerOnly, unlimited, markFalseAlarm, recordSwitch, and forma
   assert.equal(formatAway(120), '2 分钟');
   assert.equal(formatAway(125), '2 分 5 秒');
 });
+
+test('FocusSession keeps timing when user is present even if head is turned', () => {
+  const session = new FocusSession(makeConfig({ plannedSeconds: 300 }));
+  for (let i = 0; i < 20; i++) {
+    session.tick(true, 0, true);
+  }
+  for (let i = 0; i < 60; i++) {
+    const r = session.tick(true, 65, true);
+    assert.equal(session.phase, 'focus');
+    assert.equal(r.startedWarn, false);
+    assert.equal(r.startedAlert, false);
+  }
+  assert.equal(session.effectiveSeconds, 80);
+  assert.equal(session.distractionCount, 0);
+});

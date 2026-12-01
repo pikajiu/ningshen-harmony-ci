@@ -60,6 +60,10 @@ export class StateKeys {
   static readonly CUSHION: string = 'cushion';
   /** 书斋装扮：摆件 none | censer | scroll | lamp */
   static readonly ORNAMENT: string = 'ornament';
+  /** 摄像头陪伴开关（默认关闭，按需开启） */
+  static readonly CAMERA_ENABLED: string = 'cameraEnabled';
+  /** 首日完成第一轮专注的「初见纪念卡」是否已收下 */
+  static readonly FIRST_CARD_CLAIMED: string = 'firstCardClaimed';
 }
 
 // 初始化和清除共用默认值，避免新增状态遗漏重置。
@@ -82,7 +86,7 @@ function applyDefaults(reset: boolean): void {
   defaultValue<number>(StateKeys.GOAL_TOTAL_HOURS, 500, reset);
   defaultValue<string>(StateKeys.GOAL_EXAM_NAME, '', reset);
   defaultValue<string>(StateKeys.GOAL_EXAM_DATE, '', reset);
-  defaultValue<number>(StateKeys.DAILY_GOAL_HOURS, 4, reset);
+  defaultValue<number>(StateKeys.DAILY_GOAL_HOURS, 2, reset);
   defaultValue<string>(StateKeys.TODAY_DATE, '', reset);
   defaultValue<number>(StateKeys.TODAY_MINUTES, 0, reset);
   defaultValue<number>(StateKeys.STREAK_DAYS, 0, reset);
@@ -107,6 +111,8 @@ function applyDefaults(reset: boolean): void {
   defaultValue<string>(StateKeys.FOX_COAT, 'snow', reset);
   defaultValue<string>(StateKeys.CUSHION, 'plain', reset);
   defaultValue<string>(StateKeys.ORNAMENT, 'none', reset);
+  defaultValue<boolean>(StateKeys.CAMERA_ENABLED, false, reset);
+  defaultValue<boolean>(StateKeys.FIRST_CARD_CLAIMED, false, reset);
 }
 
 export function initAppState(): void {

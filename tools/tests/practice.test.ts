@@ -2,14 +2,17 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   DEFAULT_LONG_TERM_HOURS,
+  EARLY_SECOND_TAIL_HOURS,
   MAX_LEAVE_DAYS,
   MAX_TAILS,
   clampTails,
   formatHours,
+  foxTouchLine,
   hoursToNextTail,
   leaveDaysEarned,
   minutesToGain,
   segmentProgress,
+  sessionCompanionNote,
   tailName,
   tailThresholds,
   tailsAt,
@@ -34,10 +37,11 @@ test('totalHoursForExam computes positive days * dailyHours', () => {
   assert.equal(totalHoursForExam(exam, today, 3), 3);
 });
 
-test('tailThresholds and tailsAt follow monotonic 9-tail progression', () => {
+test('tailThresholds caps second tail at EARLY_SECOND_TAIL_HOURS and keeps monotonic 9-tail progression', () => {
   const thresholds = tailThresholds(DEFAULT_LONG_TERM_HOURS);
   assert.equal(thresholds.length, 9);
   assert.equal(thresholds[0], 0);
+  assert.equal(thresholds[1], EARLY_SECOND_TAIL_HOURS);
   assert.equal(thresholds[8], DEFAULT_LONG_TERM_HOURS);
   for (let i = 1; i < thresholds.length; i++) {
     assert.ok(thresholds[i] > thresholds[i - 1], `threshold[${i}] should strictly increase`);
@@ -48,15 +52,34 @@ test('tailThresholds and tailsAt follow monotonic 9-tail progression', () => {
   assert.equal(tailsAt(thresholds[1], thresholds), 2);
   assert.equal(tailsAt(DEFAULT_LONG_TERM_HOURS, thresholds), 9);
   assert.equal(tailsAt(DEFAULT_LONG_TERM_HOURS + 100, thresholds), 9);
+
+  // Small goals still scale below EARLY_SECOND_TAIL_HOURS cleanly
+  const small = tailThresholds(16);
+  assert.equal(small[1], 1);
+  assert.equal(small[8], 16);
 });
 
 test('hoursToNextTail and segmentProgress handle mid-segment and max tails', () => {
-  const thresholds = tailThresholds(320); // unit = 10 -> [0, 20, 50, 80, 120, 160, 210, 260, 320]
-  assert.deepEqual(thresholds, [0, 20, 50, 80, 120, 160, 210, 260, 320]);
-  assert.equal(hoursToNextTail(10, thresholds), 10);
-  assert.equal(segmentProgress(10, thresholds), 0.5);
+  const thresholds = tailThresholds(320);
+  assert.equal(thresholds[1], EARLY_SECOND_TAIL_HOURS);
+  assert.equal(thresholds[8], 320);
+  assert.equal(hoursToNextTail(0.75, thresholds), 0.75);
+  assert.equal(segmentProgress(0.75, thresholds), 0.5);
   assert.equal(hoursToNextTail(320, thresholds), 0);
   assert.equal(segmentProgress(320, thresholds), 1);
+});
+
+test('foxTouchLine and sessionCompanionNote return personalized companion copy', () => {
+  const line0 = foxTouchLine(0, '小白');
+  const line1 = foxTouchLine(1, '小白');
+  assert.ok(line0.startsWith('小白：「'));
+  assert.notEqual(line0, line1);
+  assert.ok(foxTouchLine(0, '  ').startsWith('阿凝：「'));
+
+  assert.ok(sessionCompanionNote(25, false, true, '阿凝').includes('初见纪念卡'));
+  assert.ok(sessionCompanionNote(25, true, false, '阿凝').includes('圆满'));
+  assert.ok(sessionCompanionNote(50, false, false, '阿凝').includes('50 分钟'));
+  assert.ok(sessionCompanionNote(25, false, false, '阿凝').includes('25 分钟'));
 });
 
 test('minutesToGain applies minimum threshold and streak/goal bonuses', () => {

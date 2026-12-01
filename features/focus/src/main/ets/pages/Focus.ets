@@ -54,6 +54,7 @@ struct Focus {
   @StorageLink('subject') subject: string = '行测';
   @StorageLink('pomodoroMinutes') pomodoroMinutes: number = 25;
   @StorageLink('whiteNoise') whiteNoise: string = 'off';
+  @StorageLink('cameraEnabled') cameraEnabled: boolean = false;
   @State preparing: boolean = true;
   @State cameraGranted: boolean = false;
   @State countdown: number = 3;
@@ -104,11 +105,22 @@ struct Focus {
     this.visible = true;
     this.remaining = this.session.clockSeconds;
     this.lastTouch = Date.now();
+    this.loadPomodoroOrdinal();
     this.syncWindow();
     this.prepareCamera();
   }
 
   private async prepareCamera(): Promise<void> {
+    if (!this.cameraEnabled) {
+      this.cameraGranted = false;
+      if (!this.alive || this.ending) { return; }
+      this.session.timerOnly = true;
+      this.mirror();
+      this.preparing = false;
+      Haptics.light();
+      this.clockId = setInterval((): void => this.step(), 1000);
+      return;
+    }
     try {
       const manager: abilityAccessCtrl.AtManager = abilityAccessCtrl.createAtManager();
       const tokenId: number = getContext(this).applicationInfo.accessTokenId;
@@ -129,6 +141,42 @@ struct Focus {
     this.preparing = false;
     Haptics.light();
     this.clockId = setInterval((): void => this.step(), 1000);
+  }
+
+  private async toggleCameraCompanion(): Promise<void> {
+    this.wake();
+    if (this.cameraEnabled) {
+      this.cameraEnabled = false;
+      this.session.timerOnly = true;
+      this.placementHint = '';
+      this.stopWatcher();
+      this.mirror();
+      promptAction.showToast({ message: '已切回静坐纯计时' });
+      return;
+    }
+    this.cameraEnabled = true;
+    try {
+      const manager: abilityAccessCtrl.AtManager = abilityAccessCtrl.createAtManager();
+      const tokenId: number = getContext(this).applicationInfo.accessTokenId;
+      this.cameraGranted = await manager.checkAccessToken(tokenId, 'ohos.permission.CAMERA') ===
+        abilityAccessCtrl.GrantStatus.PERMISSION_GRANTED;
+      if (!this.cameraGranted) {
+        const result: PermissionRequestResult = await manager.requestPermissionsFromUser(
+          getContext(this), ['ohos.permission.CAMERA']);
+        this.cameraGranted = result.authResults[0] === abilityAccessCtrl.GrantStatus.PERMISSION_GRANTED;
+      }
+    } catch (e) {
+      this.cameraGranted = false;
+    }
+    if (!this.alive || this.ending) { return; }
+    this.session.timerOnly = !this.cameraGranted;
+    this.mirror();
+    if (this.cameraGranted && this.countdown === 0) {
+      this.startWatcher();
+      promptAction.showToast({ message: '已开启摄像头在座陪伴' });
+    } else if (!this.cameraGranted) {
+      promptAction.showToast({ message: '未开启相机权限，继续静坐计时' });
+    }
   }
 
   aboutToDisappear(): void {
@@ -189,6 +237,7 @@ struct Focus {
   }
 
   private async refreshCameraPermission(): Promise<void> {
+    if (!this.cameraEnabled) { return; }
     try {
       const manager: abilityAccessCtrl.AtManager = abilityAccessCtrl.createAtManager();
       const tokenId: number = getContext(this).applicationInfo.accessTokenId;
@@ -224,7 +273,7 @@ struct Focus {
       if (!this.alive || !this.visible || this.ending) {
         return;
       }
-      if (!this.cameraGranted) { return; }
+      if (!this.cameraEnabled || !this.cameraGranted) { return; }
       let result: PresenceStartResult = 'error';
       try {
         result = await this.watcher.start(getContext(this), (_sample: PresenceSample) => {});
@@ -470,6 +519,11 @@ struct Focus {
     const thresholds: number[] = tailThresholds(this.goalTotalHours);
     const tailsBefore: number = tailsAt(this.practiceHours, thresholds);
     const practiceHoursAfter: number = this.practiceHours + gain / 60;
+    const firstCardClaimed: boolean = AppStorage.get<boolean>(StateKeys.FIRST_CARD_CLAIMED) ?? false;
+    const isFirstSession: boolean = !firstCardClaimed && gain > 0 && this.practiceHours === 0;
+    if (isFirstSession) {
+      AppStorage.setOrCreate<boolean>(StateKeys.FIRST_CARD_CLAIMED, true);
+    }
     const summary: SessionSummary = {
       minutes: minutes,
       gain: gain,
@@ -485,7 +539,8 @@ struct Focus {
       tailsBefore: tailsBefore,
       tailsAfter: tailsAt(practiceHoursAfter, thresholds),
       practiceHoursAfter: practiceHoursAfter,
-      goalTotalHours: this.goalTotalHours
+      goalTotalHours: this.goalTotalHours,
+      firstSession: isFirstSession
     };
     this.todayMinutes += minutes;
     this.practiceHours += gain / 60;
@@ -565,6 +620,12 @@ struct Focus {
           Text(this.pomodoroOrdinal > 0 ? `· 第 ${this.pomodoroOrdinal} 个番茄` : '· 本次番茄').fontSize(16).fontColor($r('app.color.night_muted'))
           Blank()
           Button({ type: ButtonType.Capsule }) {
+            Text(this.cameraEnabled ? '摄像头：开' : '摄像头：关').fontSize(14).fontColor($r('app.color.night_text'))
+          }.height(44).padding({ left: 16, right: 16 }).backgroundColor($r('app.color.night_card'))
+            .border({ width: 1, color: $r('app.color.night_line') })
+            .accessibilityText(`摄像头在座陪伴，当前${this.cameraEnabled ? '开启' : '关闭'}，点击切换`)
+            .clickEffect({ level: ClickEffectLevel.LIGHT }).onClick((): void => { this.toggleCameraCompanion(); })
+          Button({ type: ButtonType.Capsule }) {
             Row({ space: 8 }) {
               LineIcon({ d: 'M3 10V14 M7 7V17 M11 4V20 M15 8V16 M19 11V13', iconSize: 18,
                 color: $r('app.color.night_text') })
@@ -575,7 +636,7 @@ struct Focus {
             .accessibilityText(`白噪音：${this.noiseLabel()}，点击切换`)
             .clickEffect({ level: ClickEffectLevel.LIGHT }).onClick((): void => { this.cycleNoise(); })
         }.width('100%')
-              if (this.timerOnly) {
+              if (this.cameraEnabled && this.timerOnly) {
                 Row({ space: 8 }) {
                   // 有权限却进了仅计时，说明相机或检测没启动成功，此时去设置也没用。
                   Text(this.cameraGranted ? '阿凝暂时看不清，这次先只计时，不统计走神' : '摄像头没开，这次只计时，不统计走神')
@@ -612,7 +673,7 @@ struct Focus {
                 .fontColor($r('app.color.night_text')).fontFeature('"tnum" on')
               Text('坐好，马上开始').fontSize(16).fontColor($r('app.color.night_muted'))
             } else {
-              Text(this.timerOnly ? '仅计时模式' : (this.phase === 'focus' ?
+              Text(this.timerOnly ? (this.cameraEnabled ? '仅计时模式' : '阿凝陪你静坐中') : (this.phase === 'focus' ?
                 `阿凝在陪你 · 走神 ${this.session.distractionCount} 次` : '计时已暂停 · 阿凝在等你'))
                 .fontSize(16).fontColor($r('app.color.night_muted'))
               Text(formatClock(this.remaining)).fontSize(176).minFontSize(80).maxFontSize(176)
@@ -668,6 +729,12 @@ struct Focus {
           Text(this.pomodoroOrdinal > 0 ? `· 第 ${this.pomodoroOrdinal} 个番茄` : '· 本次番茄').fontSize(16).fontColor($r('app.color.night_muted'))
           Blank()
           Button({ type: ButtonType.Capsule }) {
+            Text(this.cameraEnabled ? '摄像头：开' : '摄像头：关').fontSize(14).fontColor($r('app.color.night_text'))
+          }.height(44).padding({ left: 16, right: 16 }).backgroundColor($r('app.color.night_card'))
+            .border({ width: 1, color: $r('app.color.night_line') })
+            .accessibilityText(`摄像头在座陪伴，当前${this.cameraEnabled ? '开启' : '关闭'}，点击切换`)
+            .clickEffect({ level: ClickEffectLevel.LIGHT }).onClick((): void => { this.toggleCameraCompanion(); })
+          Button({ type: ButtonType.Capsule }) {
             Row({ space: 8 }) {
               LineIcon({ d: 'M3 10V14 M7 7V17 M11 4V20 M15 8V16 M19 11V13', iconSize: 18,
                 color: $r('app.color.night_text') })
@@ -678,7 +745,7 @@ struct Focus {
             .accessibilityText(`白噪音：${this.noiseLabel()}，点击切换`)
             .clickEffect({ level: ClickEffectLevel.LIGHT }).onClick((): void => { this.cycleNoise(); })
         }.width('100%')
-              if (this.timerOnly) {
+              if (this.cameraEnabled && this.timerOnly) {
                 Row({ space: 8 }) {
                   // 有权限却进了仅计时，说明相机或检测没启动成功，此时去设置也没用。
                   Text(this.cameraGranted ? '阿凝暂时看不清，这次先只计时，不统计走神' : '摄像头没开，这次只计时，不统计走神')
@@ -715,7 +782,7 @@ struct Focus {
                 .fontColor($r('app.color.night_text')).fontFeature('"tnum" on')
               Text('坐好，马上开始').fontSize(16).fontColor($r('app.color.night_muted'))
             } else {
-              Text(this.timerOnly ? '仅计时模式' : (this.phase === 'focus' ?
+              Text(this.timerOnly ? (this.cameraEnabled ? '仅计时模式' : '阿凝陪你静坐中') : (this.phase === 'focus' ?
                 `阿凝在陪你 · 走神 ${this.session.distractionCount} 次` : '计时已暂停 · 阿凝在等你'))
                 .fontSize(16).fontColor($r('app.color.night_muted'))
               Text(formatClock(this.remaining)).fontSize(176).minFontSize(80).maxFontSize(176)
@@ -772,18 +839,24 @@ struct Focus {
         Scroll() {
           Row() {
             Column() {
-              Row() {
-                Text(`${this.subject} · 第 1 个番茄`).fontSize(16).fontColor($r('app.color.night_text'))
+              Row({ space: 8 }) {
+                Text(this.pomodoroOrdinal > 0 ? `${this.subject} · 第 ${this.pomodoroOrdinal} 个番茄` : this.subject)
+                  .fontSize(16).fontColor($r('app.color.night_text'))
                 Blank()
+                Button(this.cameraEnabled ? '陪学开' : '纯计时', { type: ButtonType.Capsule })
+                  .height(36).padding({ left: 12, right: 12 }).fontSize(12)
+                  .backgroundColor($r('app.color.night_card')).fontColor($r('app.color.night_muted'))
+                  .accessibilityText(`摄像头陪伴，当前${this.cameraEnabled ? '开启' : '关闭'}，点击切换`)
+                  .clickEffect({ level: ClickEffectLevel.LIGHT })
+                  .onClick((): void => { this.toggleCameraCompanion(); })
                 Button('≈', { type: ButtonType.Circle })
                   .width(44).height(44).fontSize(24).backgroundColor($r('app.color.night_card'))
                   .fontColor($r('app.color.night_text')).accessibilityText(`白噪音：${this.noiseLabel()}，点击切换`)
                   .clickEffect({ level: ClickEffectLevel.LIGHT })
                   .onClick(() => this.cycleNoise())
                 Text(this.noiseLabel()).fontSize(12).fontColor($r('app.color.night_muted'))
-                  .margin({ left: 8 })
               }.width('100%')
-              if (this.timerOnly) {
+              if (this.cameraEnabled && this.timerOnly) {
                 Row({ space: 8 }) {
                   // 有权限却进了仅计时，说明相机或检测没启动成功，此时去设置也没用。
                   Text(this.cameraGranted ? '阿凝暂时看不清，这次先只计时，不统计走神' : '摄像头没开，这次只计时，不统计走神')
@@ -819,7 +892,7 @@ struct Focus {
                 Text(formatClock(this.remaining)).fontSize(52).fontWeight(300)
                   .fontFeature('"tnum" on')
                   .fontColor(this.phase === 'focus' ? $r('app.color.night_text') : $r('app.color.night_muted'))
-                Text(this.timerOnly ? '仅计时模式' : (this.phase === 'focus' ? '阿凝陪你静坐中' : '计时已暂停 · 阿凝在等你'))
+                Text(this.timerOnly ? (this.cameraEnabled ? '仅计时模式' : '阿凝陪你静坐中') : (this.phase === 'focus' ? '阿凝陪你静坐中' : '计时已暂停 · 阿凝在等你'))
                   .fontSize(14).fontColor($r('app.color.night_muted')).margin({ top: 12 })
               }
               Blank()
