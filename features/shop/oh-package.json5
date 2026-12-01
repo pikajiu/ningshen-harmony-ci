@@ -1,0 +1,11 @@
+{
+  "name": "@ns/shop",
+  "version": "1.0.0",
+  "description": "功能：书斋商店（灵石兑换装扮）",
+  "main": "Index.ets",
+  "dependencies": {
+    "@ns/core": "file:../../common/core",
+    "@ns/data": "file:../../common/data",
+    "@ns/uikit": "file:../../common/uikit"
+  }
+}

@@ -1,0 +1,33 @@
+# Build outputs
+/build
+**/build
+/oh_modules
+**/oh_modules
+.hvigor
+**/.hvigor
+.cxx
+**/.cxx
+.preview
+**/.preview
+*.hap
+*.hsp
+*.app
+
+# IDE / local
+.idea
+local.properties
+*.log
+.DS_Store
+Thumbs.db
+
+# Signing material & secrets
+*.p12
+*.cer
+*.p7b
+*.csr
+*.jks
+*.key
+.env*
+
+# Nested git repo (legal site deploy checkout)
+release/legal-site/

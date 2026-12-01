@@ -1,0 +1,11 @@
+{
+  "name": "@ns/report",
+  "version": "1.0.0",
+  "description": "功能：学习报告",
+  "main": "Index.ets",
+  "dependencies": {
+    "@ns/core": "file:../../common/core",
+    "@ns/data": "file:../../common/data",
+    "@ns/uikit": "file:../../common/uikit"
+  }
+}

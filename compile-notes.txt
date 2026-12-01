@@ -1,0 +1,11 @@
+views/PracticeView.ets:135:43	 The 'fill' API is supported since SDK version 26.0.0. However, the current compatible SDK version is 5.0.0(12).	--
+views/PracticeView.ets:136:14	 The 'stroke' API is supported since SDK version 26.0.0. However, the current compatible SDK version is 5.0.0(12).	--
+views/PracticeView.ets:153:18	 The 'fill' API is supported since SDK version 26.0.0. However, the current compatible SDK version is 5.0.0(12).	--
+views/PracticeView.ets:154:18	 The 'stroke' API is supported since SDK version 26.0.0. However, the current compatible SDK version is 5.0.0(12).	--
+detection/FaceWatcher.ets:229:74	 The 'off' API is supported since SDK version 13. However, the current compatible SDK version is 5.0.0(12).	--
+pages/NewTail.ets:63:43	 The 'fill' API is supported since SDK version 26.0.0. However, the current compatible SDK version is 5.0.0(12).	--
+common/CardExport.ets:85:38	 To use this API, you need to apply for the permissions: ohos.permission.WRITE_IMAGEVIDEO	--
+pages/Decor.ets:52:39	 The 'fill' API is supported since SDK version 26.0.0. However, the current compatible SDK version is 5.0.0(12).	--
+pages/Decor.ets:53:12	 The 'stroke' API is supported since SDK version 26.0.0. However, the current compatible SDK version is 5.0.0(12).	--
+pages/Decor.ets:55:39	 The 'fill' API is supported since SDK version 26.0.0. However, the current compatible SDK version is 5.0.0(12).	--
+pages/Decor.ets:97:43	 The 'fill' API is supported since SDK version 26.0.0. However, the current compatible SDK version is 5.0.0(12).	

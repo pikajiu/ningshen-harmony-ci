@@ -1,0 +1,10 @@
+{
+  "string": [
+    { "name": "app_name", "value": "凝神" },
+    { "name": "module_desc", "value": "凝神主模块" },
+    { "name": "EntryAbility_desc", "value": "和白狐阿凝一起静坐自习" },
+    { "name": "camera_reason", "value": "用来判断你是否还在座位上、有没有趴着睡着。画面只在设备里分析，不录像、不上传。" },
+    { "name": "focus_card_name", "value": "凝神" },
+    { "name": "focus_card_desc", "value": "今天学了多久，一点就开始专注" }
+  ]
+}

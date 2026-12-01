@@ -1,0 +1,7 @@
+{
+  "module": {
+    "name": "shop",
+    "type": "har",
+    "deviceTypes": ["phone", "tablet"]
+  }
+}

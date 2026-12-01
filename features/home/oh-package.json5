@@ -1,0 +1,11 @@
+{
+  "name": "@ns/home",
+  "version": "1.0.0",
+  "description": "功能：首页、选科目和时长、考试倒计时",
+  "main": "Index.ets",
+  "dependencies": {
+    "@ns/core": "file:../../common/core",
+    "@ns/data": "file:../../common/data",
+    "@ns/uikit": "file:../../common/uikit"
+  }
+}

@@ -1,0 +1,7 @@
+{
+  "name": "@ns/core",
+  "version": "1.0.0",
+  "description": "公共基础层：状态键与持久化、修行规则、系统栏、振动、声音、路由名",
+  "main": "Index.ets",
+  "dependencies": {}
+}

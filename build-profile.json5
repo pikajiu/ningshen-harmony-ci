@@ -1,0 +1,67 @@
+{
+  "app": {
+    // 签名配置由 DevEco Studio 的“自动签名”生成，这里先留空
+    "signingConfigs": [],
+    "products": [
+      {
+        "name": "default",
+        // 人脸检测接口从 API 12（HarmonyOS 5.0.0）开始提供
+        "compatibleSdkVersion": "5.0.0(12)",
+        "runtimeOS": "HarmonyOS",
+        "targetSdkVersion": "26.0.0"
+      }
+    ],
+    "buildModeSet": [
+      { "name": "debug" },
+      { "name": "release" }
+    ]
+  },
+  "modules": [
+    {
+      "name": "entry",
+      "srcPath": "./products/phone",
+      "targets": [
+        {
+          "name": "default",
+          "applyToProducts": ["default"]
+        }
+      ]
+    },
+    {
+      "name": "core",
+      "srcPath": "./common/core"
+    },
+    {
+      "name": "data",
+      "srcPath": "./common/data"
+    },
+    {
+      "name": "uikit",
+      "srcPath": "./common/uikit"
+    },
+    {
+      "name": "home",
+      "srcPath": "./features/home"
+    },
+    {
+      "name": "focus",
+      "srcPath": "./features/focus"
+    },
+    {
+      "name": "practice",
+      "srcPath": "./features/practice"
+    },
+    {
+      "name": "report",
+      "srcPath": "./features/report"
+    },
+    {
+      "name": "settings",
+      "srcPath": "./features/settings"
+    },
+    {
+      "name": "shop",
+      "srcPath": "./features/shop"
+    }
+  ]
+}

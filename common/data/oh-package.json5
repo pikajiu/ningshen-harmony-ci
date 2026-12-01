@@ -1,0 +1,9 @@
+{
+  "name": "@ns/data",
+  "version": "1.0.0",
+  "description": "公共基础层：学习记录、狐谱、假期、桌面卡片数据",
+  "main": "Index.ets",
+  "dependencies": {
+    "@ns/core": "file:../core"
+  }
+}

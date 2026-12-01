@@ -1,0 +1,7 @@
+{
+  "module": {
+    "name": "focus",
+    "type": "har",
+    "deviceTypes": ["phone", "tablet"]
+  }
+}

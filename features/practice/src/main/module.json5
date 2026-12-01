@@ -1,0 +1,7 @@
+{
+  "module": {
+    "name": "practice",
+    "type": "har",
+    "deviceTypes": ["phone", "tablet"]
+  }
+}

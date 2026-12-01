@@ -1,0 +1,92 @@
+{
+  "color": [
+    {
+      "name": "paper",
+      "value": "#181614"
+    },
+    {
+      "name": "card",
+      "value": "#23201C"
+    },
+    {
+      "name": "card_soft",
+      "value": "#2B2622"
+    },
+    {
+      "name": "ink",
+      "value": "#EDE6DA"
+    },
+    {
+      "name": "on_ink",
+      "value": "#181614"
+    },
+    {
+      "name": "muted",
+      "value": "#A99D90"
+    },
+    {
+      "name": "line",
+      "value": "#3A342E"
+    },
+    {
+      "name": "report_heat_1",
+      "value": "#4F4436"
+    },
+    {
+      "name": "report_heat_2",
+      "value": "#6E5C44"
+    },
+    {
+      "name": "report_heat_3",
+      "value": "#96794F"
+    },
+    {
+      "name": "report_heat_4",
+      "value": "#C4A06A"
+    },
+    {
+      "name": "cinnabar",
+      "value": "#E0664A"
+    },
+    {
+      "name": "cinnabar_text",
+      "value": "#E0664A"
+    },
+    {
+      "name": "gold",
+      "value": "#CDAE73"
+    },
+    {
+      "name": "stone_text",
+      "value": "#CDAE73"
+    },
+    {
+      "name": "on_ink_muted",
+      "value": "#4A423B"
+    },
+    {
+      "name": "circle_outline",
+      "value": "#514536"
+    },
+    {
+      "name": "list_separator",
+      "value": "#302B25"
+    },
+    {
+      "name": "body_text",
+      "value": "#D9D0C3"
+    },
+    {
+      "name": "body_secondary",
+      "value": "#C9BDAE"
+    },
+    {
+      "name": "control_outline",
+      "value": "#514536"
+    },
+    {
+      "name": "subject_outline",
+      "value": "#655641"
+    }
+  ]
+}

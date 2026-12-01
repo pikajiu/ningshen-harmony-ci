@@ -1,0 +1,11 @@
+{
+  "name": "@ns/settings",
+  "version": "1.0.0",
+  "description": "功能：我的、引导、隐私政策、每日提醒",
+  "main": "Index.ets",
+  "dependencies": {
+    "@ns/core": "file:../../common/core",
+    "@ns/data": "file:../../common/data",
+    "@ns/uikit": "file:../../common/uikit"
+  }
+}

@@ -1,0 +1,19 @@
+{
+  "name": "entry",
+  "version": "1.0.0",
+  "description": "凝神主模块",
+  "main": "",
+  "author": "",
+  "license": "",
+  "dependencies": {
+    "@ns/core": "file:../../common/core",
+    "@ns/data": "file:../../common/data",
+    "@ns/uikit": "file:../../common/uikit",
+    "@ns/home": "file:../../features/home",
+    "@ns/focus": "file:../../features/focus",
+    "@ns/practice": "file:../../features/practice",
+    "@ns/report": "file:../../features/report",
+    "@ns/settings": "file:../../features/settings",
+    "@ns/shop": "file:../../features/shop"
+  }
+}

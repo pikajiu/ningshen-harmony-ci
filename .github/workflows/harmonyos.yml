@@ -1,0 +1,71 @@
+name: Build HarmonyOS HAP
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    name: Check Module Dependencies
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Run check_deps.py
+        run: python3 tools/check_deps.py
+
+  hap:
+    name: Build HarmonyOS HAP
+    needs: check
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install system dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libgl1-mesa-dev jq unzip
+
+      - name: Setup HarmonyOS Command Line Tools
+        uses: ErBWs/setup-ohos@v2
+        with:
+          version: "latest"
+          cache: true
+
+      - name: Cache ohpm and hvigor
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.ohpm
+            ~/.hvigor
+          key: ${{ runner.os }}-ohos-${{ hashFiles('**/oh-package.json5', 'hvigor/hvigor-config.json5') }}
+
+      - name: Install ohpm dependencies
+        run: ohpm install --all
+
+      - name: Build unsigned HAP
+        run: |
+          hvigorw clean --no-daemon
+          hvigorw assembleHap --mode module -p product=default -p buildMode=release --no-daemon
+
+      - name: Verify HAP output
+        run: |
+          hap_file=$(find products/phone/build -name "*.hap" | head -n 1)
+          test -n "$hap_file"
+          ls -lh "$hap_file"
+
+      - name: Upload HAP artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: NingShen-HarmonyOS-HAP
+          path: products/phone/build/**/outputs/**/*.hap
+          if-no-files-found: error
+          retention-days: 1

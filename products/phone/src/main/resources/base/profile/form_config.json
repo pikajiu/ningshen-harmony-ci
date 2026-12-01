@@ -1,0 +1,20 @@
+{
+  "forms": [
+    {
+      "name": "focus_card",
+      "displayName": "$string:focus_card_name",
+      "description": "$string:focus_card_desc",
+      "src": "./ets/widget/pages/FocusCard.ets",
+      "uiSyntax": "arkts",
+      "window": { "designWidth": 720, "autoDesignWidth": true },
+      "colorMode": "auto",
+      "isDynamic": true,
+      "isDefault": true,
+      "updateEnabled": true,
+      "scheduledUpdateTime": "00:01",
+      "updateDuration": 0,
+      "defaultDimension": "2*2",
+      "supportDimensions": ["2*2"]
+    }
+  ]
+}

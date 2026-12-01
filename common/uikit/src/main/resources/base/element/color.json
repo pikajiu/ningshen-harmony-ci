@@ -1,0 +1,136 @@
+{
+  "color": [
+    {
+      "name": "paper",
+      "value": "#F3EDE3"
+    },
+    {
+      "name": "card",
+      "value": "#FFFFFF"
+    },
+    {
+      "name": "card_soft",
+      "value": "#EDE5D8"
+    },
+    {
+      "name": "ink",
+      "value": "#2A2521"
+    },
+    {
+      "name": "on_ink",
+      "value": "#F3EDE3"
+    },
+    {
+      "name": "muted",
+      "value": "#6E645B"
+    },
+    {
+      "name": "line",
+      "value": "#E4DACB"
+    },
+    {
+      "name": "report_heat_1",
+      "value": "#DCCDB3"
+    },
+    {
+      "name": "report_heat_2",
+      "value": "#C2A77F"
+    },
+    {
+      "name": "report_heat_3",
+      "value": "#94744A"
+    },
+    {
+      "name": "report_heat_4",
+      "value": "#5E4630"
+    },
+    {
+      "name": "cinnabar",
+      "value": "#C2462B"
+    },
+    {
+      "name": "cinnabar_text",
+      "value": "#A93A22"
+    },
+    {
+      "name": "gold",
+      "value": "#B08F55"
+    },
+    {
+      "name": "night",
+      "value": "#181614"
+    },
+    {
+      "name": "night_card",
+      "value": "#23201C"
+    },
+    {
+      "name": "night_line",
+      "value": "#3A342E"
+    },
+    {
+      "name": "night_text",
+      "value": "#EDE6DA"
+    },
+    {
+      "name": "night_muted",
+      "value": "#A99D90"
+    },
+    {
+      "name": "night_gold",
+      "value": "#CDAE73"
+    },
+    {
+      "name": "memo_paper",
+      "value": "#F3EDE3"
+    },
+    {
+      "name": "memo_ink",
+      "value": "#2A2521"
+    },
+    {
+      "name": "memo_muted",
+      "value": "#6E645B"
+    },
+    {
+      "name": "memo_line",
+      "value": "#E4DACB"
+    },
+    {
+      "name": "memo_cinnabar",
+      "value": "#C2462B"
+    },
+    {
+      "name": "stone_text",
+      "value": "#8A6A33"
+    },
+    {
+      "name": "on_ink_muted",
+      "value": "#CFC5B8"
+    },
+    {
+      "name": "circle_outline",
+      "value": "#DDD0BC"
+    },
+    {
+      "name": "list_separator",
+      "value": "#EFE8DD"
+    },
+    {
+      "name": "body_text",
+      "value": "#3F3832"
+    },
+    {
+      "name": "body_secondary",
+      "value": "#4A423B"
+    },
+    {
+      "name": "control_outline",
+      "value": "#D8CBB6"
+    },
+    {
+      "name": "subject_outline",
+      "value": "#C9BAA3"
+    }
+  ]
+}

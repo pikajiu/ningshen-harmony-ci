@@ -1,0 +1,9 @@
+{
+  "name": "@ns/uikit",
+  "version": "1.0.0",
+  "description": "公共基础层：颜色资源、阿凝组件、装扮外观",
+  "main": "Index.ets",
+  "dependencies": {
+    "@ns/core": "file:../core"
+  }
+}

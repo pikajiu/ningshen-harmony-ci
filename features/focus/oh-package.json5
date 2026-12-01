@@ -1,0 +1,11 @@
+{
+  "name": "@ns/focus",
+  "version": "1.0.0",
+  "description": "功能：专注、结算、休息、长新尾、纪念卡",
+  "main": "Index.ets",
+  "dependencies": {
+    "@ns/core": "file:../../common/core",
+    "@ns/data": "file:../../common/data",
+    "@ns/uikit": "file:../../common/uikit"
+  }
+}

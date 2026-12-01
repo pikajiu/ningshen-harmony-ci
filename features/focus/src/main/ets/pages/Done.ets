@@ -1,0 +1,574 @@
+import { WIDE_LAYOUT_KEY, TALL_LAYOUT_KEY } from '@ns/core';
+import { LineIcon } from '@ns/uikit';
+import { CONTENT_MAX_WIDTH } from '@ns/uikit';
+import { applyStatusBar, Routes } from '@ns/core';
+import { curves, promptAction, router } from '@kit.ArkUI';
+import { AningFox, DecorItem, COATS, CUSHIONS, ORNAMENTS } from '@ns/uikit';
+import { Haptics } from '@ns/core';
+import { segmentProgress, tailThresholds, tailName } from '@ns/core';
+import { SessionResult, loadLastSession } from '@ns/core';
+import { LeaveBook, leaveDates, Stones } from '@ns/data';
+import { StateKeys, todayKey } from '@ns/core';
+import { StudyRecord, StudyStore } from '@ns/data';
+import { hilog } from '@kit.PerformanceAnalysisKit';
+import { common } from '@kit.AbilityKit';
+import { formatHours } from '@ns/core';
+import { shareText } from '../CardExport';
+
+// 页面重入时共用写入队列，防止异步写入完成前重复保存。
+let sessionRecording: Promise<void> = Promise.resolve();
+
+@Entry({ routeName: 'Done' })
+@Component
+struct Done {
+  @StorageProp(WIDE_LAYOUT_KEY) wide: boolean = false;
+  @StorageProp(TALL_LAYOUT_KEY) tall: boolean = false;
+  @State viewportWidth: number = 1440;
+  @State viewportHeight: number = 0;
+  @StorageProp('darkMode') @Watch('updateStatusBar') darkMode: boolean = false;
+  private pageVisible: boolean = false;
+
+  private updateStatusBar(): void {
+    if (this.pageVisible) {
+      applyStatusBar(getContext(this), this.darkMode);
+    }
+  }
+
+  @StorageProp('breakMinutes') breakMinutes: number = 5;
+  @State result: SessionResult | undefined = undefined;
+  @State stoneBalance: number = 0;
+  @State stoneHint: string = '';
+  @State countedMinutes: number = 0;
+  @State progress: number = 0;
+  @State sealScale: number = 1.7;
+  @State sealOpacity: number = 0;
+  private countTimer: number = -1;
+  private stampTimer: number = -1;
+  private settleTimer: number = -1;
+  private progressTimer: number = -1;
+  private active: boolean = false;
+
+  private shareToday(): void {
+    const minutes: number = AppStorage.get<number>(StateKeys.TODAY_MINUTES) ?? 0;
+    const streak: number = AppStorage.get<number>(StateKeys.STREAK_DAYS) ?? 0;
+    const foxName: string = AppStorage.get<string>(StateKeys.FOX_NAME) ?? '阿凝';
+    const streakText: string = streak >= 2 ? `，已连续打卡 ${streak} 天` : '';
+    const text: string = `今天和白狐${foxName}一起在凝神专注了 ${formatHours(minutes / 60)}${streakText}。`;
+    shareText(getContext(this) as common.UIAbilityContext, text).catch((): void => {
+      promptAction.showToast({ message: '分享失败，请重试' });
+    });
+  }
+
+  onPageHide(): void {
+    this.pageVisible = false;
+  }
+
+  onPageShow(): void {
+    this.pageVisible = true;
+    this.updateStatusBar();
+    this.refreshStones();
+  }
+
+  aboutToAppear(): void {
+    this.active = true;
+    this.refreshStones();
+    const result: SessionResult | undefined = loadLastSession();
+    this.result = result;
+    if (result === undefined) {
+      return;
+    }
+    const saved: string = AppStorage.get<string>('lastSession') ?? '';
+    const endedAt: number = Date.now();
+    const record: StudyRecord = {
+      ended_at: endedAt, day: todayKey(new Date(endedAt)),
+      subject: AppStorage.get<string>('subject') ?? '未分类',
+      minutes: result.minutes, distractions: result.distractions,
+      distraction_seconds: result.distractionSeconds, gain: result.gain
+    };
+    sessionRecording = sessionRecording.then(async (): Promise<void> => {
+      if (saved.length === 0 || AppStorage.get<string>('lastSessionRecorded') === saved) {
+        return;
+      }
+      await StudyStore.add(record);
+      if (await StudyStore.contains(record)) {
+        AppStorage.setOrCreate<string>('lastSessionRecorded', saved);
+        await LeaveBook.refundStudiedLeave();
+        AppStorage.setOrCreate<boolean>(StateKeys.FOX_DIM, false);
+        const streak: number = await StudyStore.streakDays(todayKey(new Date()), leaveDates());
+        AppStorage.setOrCreate<number>('streakDays', streak);
+      }
+    }).catch((e: Object): void => {
+      hilog.error(0x0000, 'StudyStore', '结算记录失败：%{public}s', String(e));
+    });
+    const started: number = Date.now();
+    this.countTimer = setInterval(() => {
+      const fraction: number = Math.min(1, (Date.now() - started) / 800);
+      this.countedMinutes = Math.round(result.minutes * fraction);
+      if (fraction >= 1) {
+        clearInterval(this.countTimer);
+      }
+    }, 40);
+    this.progressTimer = setTimeout(() => {
+      animateTo({ duration: 1200, curve: Curve.EaseOut }, () => {
+        this.progress = segmentProgress(result.practiceHoursAfter, tailThresholds(result.goalTotalHours));
+      });
+    }, 350);
+    if (result.reachedGoal) {
+      this.stampTimer = setTimeout(() => {
+        animateTo({ duration: 294, curve: Curve.EaseOut }, () => {
+          this.sealOpacity = 1;
+          this.sealScale = 0.94;
+        });
+        this.settleTimer = setTimeout(() => {
+          if (!this.active) {
+            return;
+          }
+          Haptics.medium();
+          animateTo({ duration: 126, curve: curves.springMotion() }, () => {
+            this.sealScale = 1;
+          });
+        }, 294);
+      }, 350);
+    }
+  }
+
+  aboutToDisappear(): void {
+    this.active = false;
+    clearInterval(this.countTimer);
+    clearTimeout(this.stampTimer);
+    clearTimeout(this.settleTimer);
+    clearTimeout(this.progressTimer);
+  }
+
+  private refreshStones(): void {
+    this.stoneBalance = Stones.balance();
+    let cheapest: DecorItem | undefined = undefined;
+    const groups: DecorItem[][] = [COATS, CUSHIONS, ORNAMENTS];
+    const categories: string[] = ['coat', 'cushion', 'ornament'];
+    for (let i: number = 0; i < groups.length; i++) {
+      for (let j: number = 0; j < groups[i].length; j++) {
+        const item: DecorItem = groups[i][j];
+        if (item.cost > 0 && !Stones.isOwned(categories[i], item.key) &&
+          (cheapest === undefined || item.cost < cheapest.cost)) {
+          cheapest = item;
+        }
+      }
+    }
+    this.stoneHint = cheapest === undefined ? '' : this.stoneBalance >= cheapest.cost ?
+      `· 够兑换“${cheapest.name}”了` : `· 再学 ${cheapest.cost - this.stoneBalance} 分钟可换“${cheapest.name}”`;
+  }
+
+  @Builder
+  stonesCard() {
+    Column({ space: 8 }) {
+      Row({ space: 8 }) {
+        Path().commands('M 8 3 L 15 11 L 8 19 L 1 11 Z').width(16).height(22)
+          .stroke($r('app.color.gold')).strokeWidth(1).fill(Color.Transparent)
+        Text('获得灵石').fontSize(15).height(22).fontWeight(FontWeight.Medium).fontColor($r('app.color.ink'))
+        Blank()
+        Text(`+${this.result?.stonesTotal ?? 0}`).fontSize(24).fontWeight(FontWeight.Medium)
+          .fontColor($r('app.color.gold'))
+      }.width('100%').alignItems(VerticalAlign.Center)
+      if ((this.result?.stonesFocus ?? 0) > 0) {
+        Row() {
+          Text(`专注 ${this.result?.stonesFocus ?? 0} 分钟`).fontSize(13).fontColor($r('app.color.muted'))
+          Text(`+${this.result?.stonesFocus ?? 0}`).fontSize(13).fontColor($r('app.color.muted'))
+        }.width('100%').justifyContent(FlexAlign.SpaceBetween)
+      }
+      if ((this.result?.stonesGoal ?? 0) > 0) {
+        Row() {
+          Text('达成每日目标').fontSize(13).fontColor($r('app.color.muted'))
+          Text('+10').fontSize(13).fontColor($r('app.color.muted'))
+        }.width('100%').justifyContent(FlexAlign.SpaceBetween)
+      }
+      if ((this.result?.stonesStreak ?? 0) > 0) {
+        Row() {
+          Text(`连续打卡 ${this.result?.streakDays ?? 0} 天`).fontSize(13).fontColor($r('app.color.muted'))
+          Text('+5').fontSize(13).fontColor($r('app.color.muted'))
+        }.width('100%').justifyContent(FlexAlign.SpaceBetween)
+      }
+      Divider().strokeWidth(1).color($r('app.color.line'))
+      Row({ space: 8 }) {
+        Column({ space: 4 }) {
+          Text(`现有 ${this.stoneBalance} 颗`).fontSize(13).fontColor($r('app.color.muted'))
+          if (this.stoneHint.length > 0) {
+            Text(this.stoneHint).fontSize(13).fontColor($r('app.color.muted'))
+          }
+        }.layoutWeight(1).alignItems(HorizontalAlign.Start)
+        Text('去兑换 ›').fontSize(13).fontColor($r('app.color.gold')).constraintSize({ minHeight: 44 })
+          .accessibilityText('去书斋商店兑换')
+          .onClick(() => {
+            router.pushNamedRoute({ name: Routes.SHOP }).catch((e: Object): void => {
+              hilog.error(0x0000, 'Focus', '打开书斋商店失败：%{public}s', String(e));
+            });
+          })
+      }.width('100%')
+    }.width('100%').padding({ top: 16, bottom: 16, left: 20, right: 20 })
+    .backgroundColor($r('app.color.card')).borderRadius(24).margin({ top: 10 })
+  }
+
+  private tailLabel(): string {
+    const result: SessionResult | undefined = this.result;
+    if (result === undefined) {
+      return '';
+    }
+    const thresholds: number[] = tailThresholds(result.goalTotalHours);
+    const target: number = thresholds[Math.min(result.tailsAfter, 8)];
+    return `${tailName(Math.min(result.tailsAfter + 1, 9))}  ${Math.floor(result.practiceHoursAfter * 10) / 10}/${target} 小时`;
+  }
+
+  @Builder
+  sealCharacter(value: string) {
+    Text(value).fontSize(24).fontWeight(900)
+      .fontColor($r('app.color.cinnabar')).width(32).height(32).textAlign(TextAlign.Center)
+  }
+
+  @Builder
+  wideStonesCard(): void {
+    Column({ space: 8 }) {
+      Row({ space: 8 }) {
+        LineIcon({ d: 'M12 3L20 12L12 21L4 12Z', iconSize: 22, color: $r('app.color.stone_text') })
+        Text('获得灵石').fontSize(15).height(22).fontWeight(FontWeight.Medium).fontColor($r('app.color.ink'))
+        Blank()
+        Text(`+${this.result?.stonesTotal ?? 0}`).fontSize(34).fontWeight(FontWeight.Medium)
+          .fontColor($r('app.color.stone_text'))
+      }.width('100%').alignItems(VerticalAlign.Center)
+      if ((this.result?.stonesFocus ?? 0) > 0) {
+        Row() {
+          Text(`专注 ${this.result?.stonesFocus ?? 0} 分钟`).fontSize(13).fontColor($r('app.color.muted'))
+          Text(`+${this.result?.stonesFocus ?? 0}`).fontSize(13).fontColor($r('app.color.muted'))
+        }.width('100%').justifyContent(FlexAlign.SpaceBetween)
+      }
+      if ((this.result?.stonesGoal ?? 0) > 0) {
+        Row() {
+          Text('达成每日目标').fontSize(13).fontColor($r('app.color.muted'))
+          Text(`+${this.result?.stonesGoal ?? 0}`).fontSize(13).fontColor($r('app.color.muted'))
+        }.width('100%').justifyContent(FlexAlign.SpaceBetween)
+      }
+      if ((this.result?.stonesStreak ?? 0) > 0) {
+        Row() {
+          Text(`连续打卡 ${this.result?.streakDays ?? 0} 天`).fontSize(13).fontColor($r('app.color.muted'))
+          Text(`+${this.result?.stonesStreak ?? 0}`).fontSize(13).fontColor($r('app.color.muted'))
+        }.width('100%').justifyContent(FlexAlign.SpaceBetween)
+      }
+      Divider().strokeWidth(1).color($r('app.color.list_separator'))
+      Row({ space: 8 }) {
+        Column({ space: 4 }) {
+          Text(`现有 ${this.stoneBalance} 颗`).fontSize(13).fontColor($r('app.color.muted'))
+          if (this.stoneHint.length > 0) {
+            Text(this.stoneHint).fontSize(13).fontColor($r('app.color.muted'))
+          }
+        }.layoutWeight(1).alignItems(HorizontalAlign.Start)
+        Text('去兑换 ›').fontSize(13).fontColor($r('app.color.stone_text')).constraintSize({ minHeight: 44 })
+          .accessibilityText('去书斋商店兑换')
+          .onClick(() => {
+            router.pushNamedRoute({ name: Routes.SHOP }).catch((e: Object): void => {
+              hilog.error(0x0000, 'Focus', '打开书斋商店失败：%{public}s', String(e));
+            });
+          })
+      }.width('100%')
+    }.width('100%').padding({ top: 28, bottom: 28, left: 30, right: 30 })
+    .backgroundColor($r('app.color.card')).borderRadius(28).margin({ top: 10 })
+  }
+
+  @Builder
+  wideBody(): void {
+    Scroll() {
+      Row({ space: 28 }) {
+        Column({ space: 28 }) {
+          Row({ space: 22 }) {
+            Column() {
+              Row() {
+                this.sealCharacter('已')
+                this.sealCharacter('功')
+              }
+              Row() {
+                this.sealCharacter('毕')
+                this.sealCharacter('课')
+              }
+            }.width(96).height(96).padding(6).justifyContent(FlexAlign.Center)
+              .border({ width: 3, color: $r('app.color.cinnabar') }).borderRadius(10)
+              .rotate({ angle: -6 }).accessibilityText('功课已毕')
+              .scale({ x: this.result?.reachedGoal ? this.sealScale : 1,
+                y: this.result?.reachedGoal ? this.sealScale : 1 })
+              .opacity(this.result?.reachedGoal ? this.sealOpacity : 1)
+            Column({ space: 8 }) {
+              Text('功课已毕').fontSize(40).fontWeight(FontWeight.Bold).letterSpacing(6)
+                .fontColor($r('app.color.ink'))
+              if (this.result?.reachedGoal) {
+                Text('今天的目标完成了').fontSize(16).fontColor($r('app.color.cinnabar_text'))
+              }
+            }.alignItems(HorizontalAlign.Start).layoutWeight(1)
+          }.width('100%')
+          if (this.result !== undefined) {
+            Row({ space: 24 }) {
+              Column({ space: 16 }) {
+                Text('这一轮').fontSize(15).fontColor($r('app.color.muted'))
+                Row({ space: 10 }) {
+                  Text(`${this.countedMinutes}`).fontSize(140).minFontSize(72).maxFontSize(140)
+                    .maxLines(1).fontWeight(FontWeight.Bold).fontFeature('"tnum" on').fontColor($r('app.color.ink'))
+                  Text('分钟').fontSize(26).fontColor($r('app.color.ink')).margin({ bottom: 20 })
+                }.alignItems(VerticalAlign.Bottom)
+                Text(`走神 ${this.result.distractions} 次，离开的时间不计入 · 切屏 ${this.result.switches ?? 0} 次`)
+                  .fontSize(15).fontColor($r('app.color.muted'))
+                Text(`修为 +${this.result.gain}`).fontSize(22).fontWeight(FontWeight.Bold)
+                  .fontColor($r('app.color.ink')).margin({ top: 18 })
+                Text(this.tailLabel()).fontSize(13).fontColor($r('app.color.muted'))
+                Progress({ value: this.progress, total: 1, type: ProgressType.Linear })
+                  .width('100%').color($r('app.color.ink')).backgroundColor($r('app.color.paper'))
+                  .style({ strokeWidth: 8 }).accessibilityText('当前尾段修为进度')
+                Text('当前尾段修为进度').fontSize(12).fontColor($r('app.color.muted'))
+              }.layoutWeight(1).alignItems(HorizontalAlign.Start)
+              Stack() {
+                AningFox({ tails: this.result.tailsAfter, eyesOpen: false, foxSize: Math.min(276, ((this.viewportWidth - 112) * 0.67 - 108) * 0.34) })
+              }.width('38%').constraintSize({ maxWidth: 300 }).aspectRatio(1)
+                .backgroundColor($r('app.color.paper')).borderRadius(150)
+                .border({ width: 1, color: $r('app.color.circle_outline') })
+            }.width('100%').layoutWeight(1)
+          } else {
+            Text('暂无本次结算记录').fontColor($r('app.color.muted'))
+          }
+        }.layoutWeight(1).height('100%').padding({ top: 48, bottom: 48, left: 40, right: 40 })
+          .backgroundColor($r('app.color.card_soft')).borderRadius(32).alignItems(HorizontalAlign.Start)
+        Column({ space: 12 }) {
+          if (this.result !== undefined) {
+            this.wideStonesCard()
+            Blank().layoutWeight(1)
+              if (this.breakMinutes > 0) {
+                Button(`休息 ${this.breakMinutes} 分钟`).width('100%').height(60).margin({ top: 6 })
+                  .backgroundColor($r('app.color.ink')).fontColor($r('app.color.on_ink'))
+                  .clickEffect({ level: ClickEffectLevel.LIGHT })
+                  .onClick((): void => { router.pushNamedRoute({ name: Routes.REST }).catch((e: Object): void => {
+                  hilog.error(0x0000, 'Focus', '页面跳转失败：%{public}s', String(e));
+                }); })
+              }
+              Button('分享今日打卡').width('100%').height(56).margin({ top: 6 })
+                .backgroundColor($r('app.color.card')).fontColor($r('app.color.ink'))
+                  .border({ width: 1, color: $r('app.color.line') })
+                .clickEffect({ level: ClickEffectLevel.LIGHT })
+                .onClick((): void => { this.shareToday(); })
+              Button(this.result.tailsAfter > this.result.tailsBefore ? '继续' : '完成', { type: ButtonType.Capsule })
+                .width('100%').height(56).backgroundColor(Color.Transparent).fontColor($r('app.color.muted'))
+                .clickEffect({ level: ClickEffectLevel.LIGHT }).onClick((): void => {
+                const result: SessionResult | undefined = this.result;
+                if (result !== undefined && result.tailsAfter > result.tailsBefore) {
+                  router.replaceNamedRoute({ name: Routes.NEW_TAIL }).catch((e: Object): void => {
+                  hilog.error(0x0000, 'Focus', '页面跳转失败：%{public}s', String(e));
+                });
+                } else {
+                  router.back();
+                }
+              })
+
+          } else {
+            Blank()
+            Button('完成').height(56).width('100%').backgroundColor($r('app.color.ink'))
+              .fontColor($r('app.color.on_ink')).onClick((): void => { router.back(); })
+          }
+        }.width('33%').constraintSize({ maxWidth: 440 }).height('100%')
+      }.width('100%').height(Math.max(this.viewportHeight, 760))
+        .padding({ top: 48, bottom: 48, left: 56, right: 56 })
+    }.width('100%').height('100%').scrollBar(BarState.Off)
+      .onAreaChange((_oldArea: Area, area: Area): void => { this.viewportHeight = Number(area.height); this.viewportWidth = Number(area.width); })
+  }
+
+  @Builder
+  tallBody(): void {
+    Scroll() {
+      Column({ space: 24 }) {
+        Column({ space: 28 }) {
+          Row({ space: 22 }) {
+            Column() {
+              Row() {
+                this.sealCharacter('已')
+                this.sealCharacter('功')
+              }
+              Row() {
+                this.sealCharacter('毕')
+                this.sealCharacter('课')
+              }
+            }.width(96).height(96).padding(6).justifyContent(FlexAlign.Center)
+              .border({ width: 3, color: $r('app.color.cinnabar') }).borderRadius(10)
+              .rotate({ angle: -6 }).accessibilityText('功课已毕')
+              .scale({ x: this.result?.reachedGoal ? this.sealScale : 1,
+                y: this.result?.reachedGoal ? this.sealScale : 1 })
+              .opacity(this.result?.reachedGoal ? this.sealOpacity : 1)
+            Column({ space: 8 }) {
+              Text('功课已毕').fontSize(40).fontWeight(FontWeight.Bold).letterSpacing(6)
+                .fontColor($r('app.color.ink'))
+              if (this.result?.reachedGoal) {
+                Text('今天的目标完成了').fontSize(16).fontColor($r('app.color.cinnabar_text'))
+              }
+            }.alignItems(HorizontalAlign.Start).layoutWeight(1)
+          }.width('100%')
+          if (this.result !== undefined) {
+            Row({ space: 24 }) {
+              Column({ space: 16 }) {
+                Text('这一轮').fontSize(15).fontColor($r('app.color.muted'))
+                Row({ space: 10 }) {
+                  Text(`${this.countedMinutes}`).fontSize(140).minFontSize(72).maxFontSize(140)
+                    .maxLines(1).fontWeight(FontWeight.Bold).fontFeature('"tnum" on').fontColor($r('app.color.ink'))
+                  Text('分钟').fontSize(26).fontColor($r('app.color.ink')).margin({ bottom: 20 })
+                }.alignItems(VerticalAlign.Bottom)
+                Text(`走神 ${this.result.distractions} 次，离开的时间不计入 · 切屏 ${this.result.switches ?? 0} 次`)
+                  .fontSize(15).fontColor($r('app.color.muted'))
+                Text(`修为 +${this.result.gain}`).fontSize(22).fontWeight(FontWeight.Bold)
+                  .fontColor($r('app.color.ink')).margin({ top: 18 })
+                Text(this.tailLabel()).fontSize(13).fontColor($r('app.color.muted'))
+                Progress({ value: this.progress, total: 1, type: ProgressType.Linear })
+                  .width('100%').color($r('app.color.ink')).backgroundColor($r('app.color.paper'))
+                  .style({ strokeWidth: 8 }).accessibilityText('当前尾段修为进度')
+                Text('当前尾段修为进度').fontSize(12).fontColor($r('app.color.muted'))
+              }.layoutWeight(1).alignItems(HorizontalAlign.Start)
+              Stack() {
+                AningFox({ tails: this.result.tailsAfter, eyesOpen: false, foxSize: 240 })
+              }.width(260).height(260)
+                .backgroundColor($r('app.color.paper')).borderRadius(150)
+                .border({ width: 1, color: $r('app.color.circle_outline') })
+            }.width('100%')
+          } else {
+            Text('暂无本次结算记录').fontColor($r('app.color.muted'))
+          }
+        }.width('100%').padding({ top: 48, bottom: 48, left: 40, right: 40 })
+          .backgroundColor($r('app.color.card_soft')).borderRadius(32).alignItems(HorizontalAlign.Start)
+        Column({ space: 12 }) {
+          if (this.result !== undefined) {
+            this.wideStonesCard()
+            Blank().layoutWeight(1)
+              Row({ space: 14 }) {
+              if (this.breakMinutes > 0) {
+                Button(`休息 ${this.breakMinutes} 分钟`).layoutWeight(1).height(60).margin({ top: 6 })
+                  .backgroundColor($r('app.color.ink')).fontColor($r('app.color.on_ink'))
+                  .clickEffect({ level: ClickEffectLevel.LIGHT })
+                  .onClick((): void => { router.pushNamedRoute({ name: Routes.REST }).catch((e: Object): void => {
+                  hilog.error(0x0000, 'Focus', '页面跳转失败：%{public}s', String(e));
+                }); })
+              }
+              Button('分享今日打卡').layoutWeight(1).height(56).margin({ top: 6 })
+                .backgroundColor($r('app.color.card')).fontColor($r('app.color.ink'))
+                  .border({ width: 1, color: $r('app.color.line') })
+                .clickEffect({ level: ClickEffectLevel.LIGHT })
+                .onClick((): void => { this.shareToday(); })
+              }.width('100%')
+              Button(this.result.tailsAfter > this.result.tailsBefore ? '继续' : '完成', { type: ButtonType.Capsule })
+                .width('100%').height(56).backgroundColor($r('app.color.paper')).fontColor($r('app.color.muted'))
+                .clickEffect({ level: ClickEffectLevel.LIGHT }).onClick((): void => {
+                const result: SessionResult | undefined = this.result;
+                if (result !== undefined && result.tailsAfter > result.tailsBefore) {
+                  router.replaceNamedRoute({ name: Routes.NEW_TAIL }).catch((e: Object): void => {
+                  hilog.error(0x0000, 'Focus', '页面跳转失败：%{public}s', String(e));
+                });
+                } else {
+                  router.back();
+                }
+              })
+
+          } else {
+            Blank()
+            Button('完成').height(56).width('100%').backgroundColor($r('app.color.ink'))
+              .fontColor($r('app.color.on_ink')).onClick((): void => { router.back(); })
+          }
+        }.width('100%').layoutWeight(1)
+      }.width('100%').height(Math.max(this.viewportHeight, 1150))
+        .padding({ top: 64, bottom: 56, left: 56, right: 56 })
+    }.width('100%').height('100%').scrollBar(BarState.Off).align(Alignment.Top)
+      .onAreaChange((_oldArea: Area, area: Area): void => { this.viewportHeight = Number(area.height); this.viewportWidth = Number(area.width); })
+  }
+
+  build() {
+    Stack() {
+      if (this.wide) {
+        this.wideBody()
+      } else if (this.tall) {
+        this.tallBody()
+      } else {
+      Scroll() {
+        Row() {
+          Column() {
+            if (this.result !== undefined) {
+              if (this.result.reachedGoal) {
+                Column() {
+                  Row() {
+                    this.sealCharacter('已')
+                    this.sealCharacter('功')
+                  }
+                  Row() {
+                    this.sealCharacter('毕')
+                    this.sealCharacter('课')
+                  }
+                }.width(80).height(80).padding(6).justifyContent(FlexAlign.Center)
+                  .border({ width: 3, color: $r('app.color.cinnabar') }).borderRadius(10)
+                  .rotate({ angle: -4 }).scale({ x: this.sealScale, y: this.sealScale })
+                  .opacity(this.sealOpacity).alignSelf(ItemAlign.Center).accessibilityText('功课已毕')
+                Text('今天的目标完成了').fontSize(13).fontColor($r('app.color.muted'))
+                  .margin({ top: 8 }).alignSelf(ItemAlign.Center)
+              } else {
+                AningFox({ tails: this.result.tailsAfter, eyesOpen: false, foxSize: 80 })
+                  .alignSelf(ItemAlign.Center)
+              }
+              Text('这一轮').fontSize(15).fontColor($r('app.color.muted')).margin({ top: 12 })
+              Row({ space: 6 }) {
+                Text(`${this.countedMinutes}`).fontSize(64).fontWeight(300)
+                  .fontFeature('"tnum" on').fontColor($r('app.color.ink'))
+                Text('分钟').fontSize(18).fontColor($r('app.color.ink')).margin({ bottom: 10 })
+              }.alignItems(VerticalAlign.Bottom)
+              Text(`走神 ${this.result.distractions} 次，离开的时间不计入`)
+                .fontSize(14).fontColor($r('app.color.muted')).margin({ top: 4 })
+              if ((this.result.switches ?? 0) > 0) {
+                Text(`切屏 ${this.result.switches ?? 0} 次`).fontSize(14)
+                  .fontColor($r('app.color.muted')).margin({ top: 4 })
+              }
+              Column({ space: 8 }) {
+                Text(`修为 +${this.result.gain}`).fontSize(15).fontWeight(FontWeight.Medium)
+                  .fontColor($r('app.color.ink'))
+                Progress({ value: this.progress, total: 1, type: ProgressType.Linear })
+                  .width('100%').color($r('app.color.ink')).backgroundColor($r('app.color.line'))
+                  .style({ strokeWidth: 4 }).accessibilityText('当前尾段修为进度')
+                Text(this.tailLabel()).fontSize(13).fontColor($r('app.color.muted'))
+              }.width('100%').alignItems(HorizontalAlign.Start).padding({ top: 16, bottom: 16, left: 20, right: 20 })
+                .backgroundColor($r('app.color.card')).borderRadius(20).margin({ top: 12 })
+              if ((this.result.stonesTotal ?? 0) > 0) {
+                this.stonesCard()
+              }
+              Blank().height(12).layoutWeight(1)
+              Button(this.result.tailsAfter > this.result.tailsBefore ? '继续' : '完成', { type: ButtonType.Capsule })
+                .width('100%').height(56).backgroundColor($r('app.color.ink')).fontColor($r('app.color.on_ink'))
+                .clickEffect({ level: ClickEffectLevel.LIGHT }).onClick(() => {
+                const result: SessionResult | undefined = this.result;
+                if (result !== undefined && result.tailsAfter > result.tailsBefore) {
+                  router.replaceNamedRoute({ name: Routes.NEW_TAIL });
+                } else {
+                  router.back();
+                }
+              })
+              if (this.breakMinutes > 0) {
+                Button(`休息 ${this.breakMinutes} 分钟`).width('100%').height(48).margin({ top: 6 })
+                  .backgroundColor($r('app.color.card')).fontColor($r('app.color.ink'))
+                  .clickEffect({ level: ClickEffectLevel.LIGHT })
+                  .onClick(() => router.pushNamedRoute({ name: Routes.REST }))
+              }
+              Button('分享今日打卡').width('100%').height(48).margin({ top: 6 })
+                .backgroundColor(Color.Transparent).fontColor($r('app.color.ink'))
+                .clickEffect({ level: ClickEffectLevel.LIGHT })
+                .onClick(() => this.shareToday())
+            } else {
+              Blank()
+              Text('暂无本次结算记录').fontColor($r('app.color.muted'))
+              Blank()
+              Button('完成').height(48).width('100%').backgroundColor($r('app.color.ink'))
+                .fontColor($r('app.color.on_ink')).clickEffect({ level: ClickEffectLevel.LIGHT })
+                .onClick(() => router.back())
+            }
+          }.width('100%').constraintSize({ maxWidth: CONTENT_MAX_WIDTH, minHeight: this.viewportHeight }).alignItems(HorizontalAlign.Start)
+            .padding({ top: 40, left: 24, right: 24, bottom: 24 })
+
+        }.width('100%').justifyContent(FlexAlign.Center)
+      }.width('100%').height('100%')
+        .onAreaChange((_oldArea: Area, area: Area): void => {
+        this.viewportHeight = Number(area.height);
+      })
+      }
+    }.width('100%').height('100%').backgroundColor($r('app.color.paper'))
+      .expandSafeArea([SafeAreaType.SYSTEM], [SafeAreaEdge.TOP, SafeAreaEdge.BOTTOM])
+  }
+}
