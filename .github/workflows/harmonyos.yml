@@ -10,7 +10,7 @@ permissions:
 
 jobs:
   check:
-    name: Check Module Dependencies
+    name: Check Deps & Unit Tests
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -20,9 +20,16 @@ jobs:
           python-version: "3.11"
       - name: Run check_deps.py
         run: python3 tools/check_deps.py
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Run Core Logic Unit Tests
+        run: |
+          npm install --no-save esbuild
+          node tools/tests/run_unit_tests.mjs
 
   hap:
-    name: Build HarmonyOS HAP
+    name: Build & Verify HarmonyOS HAP
     needs: check
     runs-on: ubuntu-latest
     timeout-minutes: 30
@@ -51,16 +58,27 @@ jobs:
       - name: Install ohpm dependencies
         run: ohpm install --all
 
+      - name: Run CodeLinter (report)
+        continue-on-error: true
+        run: |
+          if command -v codelinter >/dev/null 2>&1; then
+            codelinter --version || true
+            codelinter . || true
+          else
+            echo "codelinter not found in PATH, skipping"
+          fi
+
       - name: Build unsigned HAP
         run: |
           hvigorw clean --no-daemon
           hvigorw assembleHap --mode module -p product=default -p buildMode=release --no-daemon
 
-      - name: Verify HAP output
+      - name: Verify HAP output & contents
         run: |
           hap_file=$(find products/phone/build -name "*.hap" | head -n 1)
           test -n "$hap_file"
           ls -lh "$hap_file"
+          python3 tools/verify_hap.py "$hap_file"
 
       - name: Upload HAP artifact
         uses: actions/upload-artifact@v4
