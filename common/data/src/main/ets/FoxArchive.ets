@@ -27,8 +27,8 @@ export class FoxArchive {
     if (FoxArchive.store !== undefined) {
       return;
     }
-    const existing: Promise<void> | undefined = FoxArchive.initializing;
-    if (existing !== undefined) {
+    if (FoxArchive.initializing !== undefined) {
+      const existing: Promise<void> = FoxArchive.initializing;
       try {
         await existing;
       } catch (e) {
@@ -62,8 +62,8 @@ export class FoxArchive {
   }
 
   private static async ready(): Promise<relationalStore.RdbStore | undefined> {
-    const pending: Promise<void> | undefined = FoxArchive.initializing;
-    if (pending !== undefined) {
+    if (FoxArchive.initializing !== undefined) {
+      const pending: Promise<void> = FoxArchive.initializing;
       await pending;
     }
     if (FoxArchive.store === undefined) {

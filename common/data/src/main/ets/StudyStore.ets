@@ -39,8 +39,8 @@ export class StudyStore {
     if (StudyStore.store !== undefined) {
       return;
     }
-    const existing: Promise<void> | undefined = StudyStore.initializing;
-    if (existing !== undefined) {
+    if (StudyStore.initializing !== undefined) {
+      const existing: Promise<void> = StudyStore.initializing;
       try {
         await existing;
       } catch (e) {
@@ -73,8 +73,8 @@ export class StudyStore {
   }
 
   private static async ready(): Promise<relationalStore.RdbStore | undefined> {
-    const pending: Promise<void> | undefined = StudyStore.initializing;
-    if (pending !== undefined) {
+    if (StudyStore.initializing !== undefined) {
+      const pending: Promise<void> = StudyStore.initializing;
       await pending;
     }
     if (StudyStore.store === undefined) {
