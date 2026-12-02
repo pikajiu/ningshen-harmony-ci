@@ -36,20 +36,28 @@ export class StudyStore {
   }
 
   static async init(context: common.Context): Promise<void> {
+    if (StudyStore.store !== undefined) {
+      return;
+    }
+    const existing: Promise<void> | undefined = StudyStore.initializing;
+    if (existing !== undefined) {
+      try {
+        await existing;
+      } catch (e) {
+        StudyStore.log('初始化失败', e);
+      }
+      return;
+    }
+    const pending: Promise<void> = StudyStore.open(context);
+    StudyStore.initializing = pending;
     try {
-      if (StudyStore.store !== undefined) {
-        return;
-      }
-      if (StudyStore.initializing !== undefined) {
-        await StudyStore.initializing;
-        return;
-      }
-      StudyStore.initializing = StudyStore.open(context);
-      await StudyStore.initializing;
+      await pending;
     } catch (e) {
       StudyStore.log('初始化失败', e);
     } finally {
-      StudyStore.initializing = undefined;
+      if (StudyStore.initializing === pending) {
+        StudyStore.initializing = undefined;
+      }
     }
   }
 
@@ -65,8 +73,9 @@ export class StudyStore {
   }
 
   private static async ready(): Promise<relationalStore.RdbStore | undefined> {
-    if (StudyStore.initializing !== undefined) {
-      await StudyStore.initializing;
+    const pending: Promise<void> | undefined = StudyStore.initializing;
+    if (pending !== undefined) {
+      await pending;
     }
     if (StudyStore.store === undefined) {
       hilog.error(0x0000, 'StudyStore', '数据库尚未初始化');

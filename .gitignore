@@ -31,3 +31,6 @@ Thumbs.db
 
 # Nested git repo (legal site deploy checkout)
 release/legal-site/
+
+__pycache__/
+*.pyc

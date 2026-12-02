@@ -24,20 +24,28 @@ export class FoxArchive {
   }
 
   static async init(context: common.Context): Promise<void> {
+    if (FoxArchive.store !== undefined) {
+      return;
+    }
+    const existing: Promise<void> | undefined = FoxArchive.initializing;
+    if (existing !== undefined) {
+      try {
+        await existing;
+      } catch (e) {
+        FoxArchive.log('初始化失败', e);
+      }
+      return;
+    }
+    const pending: Promise<void> = FoxArchive.open(context);
+    FoxArchive.initializing = pending;
     try {
-      if (FoxArchive.store !== undefined) {
-        return;
-      }
-      if (FoxArchive.initializing !== undefined) {
-        await FoxArchive.initializing;
-        return;
-      }
-      FoxArchive.initializing = FoxArchive.open(context);
-      await FoxArchive.initializing;
+      await pending;
     } catch (e) {
       FoxArchive.log('初始化失败', e);
     } finally {
-      FoxArchive.initializing = undefined;
+      if (FoxArchive.initializing === pending) {
+        FoxArchive.initializing = undefined;
+      }
     }
   }
 
@@ -54,8 +62,9 @@ export class FoxArchive {
   }
 
   private static async ready(): Promise<relationalStore.RdbStore | undefined> {
-    if (FoxArchive.initializing !== undefined) {
-      await FoxArchive.initializing;
+    const pending: Promise<void> | undefined = FoxArchive.initializing;
+    if (pending !== undefined) {
+      await pending;
     }
     if (FoxArchive.store === undefined) {
       hilog.error(0x0000, 'FoxArchive', '数据库尚未初始化');
