@@ -33,7 +33,7 @@ export class StateKeys {
   static readonly ONBOARDED: string = 'onboarded';
   /** 开始、结束专注和长出新尾时的磬声 */
   static readonly CHIME_ENABLED: string = 'chimeEnabled';
-  /** 白噪音：off | rain（雨打芭蕉）| pages（翻书声）| wind（风铃） */
+  /** 白噪音：off | rain（细雨）| wind（风铃）| stream（山间溪流）| ocean（夜海潮汐）| fire（围炉柴火）| brown（温润棕噪） */
   static readonly WHITE_NOISE: string = 'whiteNoise';
   /** 每日提醒开关与时间（形如 19:30） */
   static readonly REMINDER_ENABLED: string = 'reminderEnabled';
@@ -54,7 +54,7 @@ export class StateKeys {
   static readonly DECAY_RUN_START: string = 'decayRunStart';
   /** 当前这段“没学”里已经退掉的尾巴数 */
   static readonly DECAY_LOST: string = 'decayLost';
-  /** 书斋装扮：毛色 snow | moon | ash | autumn */
+  /** 书斋装扮：毛色 snow | wisteria | moon | autumn | apricot | dai | maple | jade */
   static readonly FOX_COAT: string = 'foxCoat';
   /** 书斋装扮：蒲团 plain | reed | cinnabar */
   static readonly CUSHION: string = 'cushion';

@@ -400,17 +400,11 @@ struct Focus {
   }
 
   private noiseLabel(): string {
-    if (this.whiteNoise === 'rain') { return '雨打芭蕉'; }
-    if (this.whiteNoise === 'pages') { return '翻书声'; }
-    if (this.whiteNoise === 'wind') { return '风铃'; }
-    return '关';
+    return SoundPlayer.noiseLabel(this.whiteNoise);
   }
 
   private cycleNoise(): void {
-    if (this.whiteNoise === 'off') { this.whiteNoise = 'rain'; }
-    else if (this.whiteNoise === 'rain') { this.whiteNoise = 'pages'; }
-    else if (this.whiteNoise === 'pages') { this.whiteNoise = 'wind'; }
-    else { this.whiteNoise = 'off'; }
+    this.whiteNoise = SoundPlayer.nextNoise(this.whiteNoise);
     if (this.alive && this.visible && this.countdown === 0 && !this.ending) {
       SoundPlayer.startNoise(getContext(this), this.whiteNoise);
     }

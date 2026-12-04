@@ -13,25 +13,23 @@ import { drawCushion, drawOrnament } from './DecorDraw';
 const VIEW: number = 224;
 const OFFSET: number = 12;
 
-// 每种尾巴数量对应的展开角度（度），正中不放尾巴
+// 每种尾巴数量对应的展开角度（度），与 iOS AningFox.swift 保持一致
 const TAIL_ANGLES: number[][] = [
   [],
-  [-40],
-  [-42, 42],
-  [-66, -34, 50],
-  [-64, -30, 30, 64],
-  [-72, -46, -22, 30, 62],
-  [-72, -48, -24, 24, 48, 72],
-  [-74, -56, -38, -20, 26, 50, 72],
-  [-74, -56, -38, -20, 20, 38, 56, 74],
-  [-76, -61, -46, -31, -17, 22, 40, 58, 76]
+  [-42],
+  [-46, 46],
+  [-58, 0, 58],
+  [-68, -26, 26, 68],
+  [-74, -38, 0, 38, 74],
+  [-78, -48, -18, 18, 48, 78],
+  [-82, -56, -28, 0, 28, 56, 82],
+  [-84, -60, -36, -13, 13, 36, 60, 84],
+  [-84, -63, -42, -21, 0, 21, 42, 63, 84]
 ];
 
 const C_INK: string = '#2A2521';
 const C_CINNABAR: string = '#C2462B';
 const C_GOLD: string = '#B08F55';
-const C_GLOW: string = 'rgba(205, 174, 115, 0.14)';
-const C_GLOW_INNER: string = 'rgba(205, 174, 115, 0.10)';
 
 @Component
 export struct AningFox {
@@ -244,12 +242,18 @@ export struct AningFox {
     ctx.stroke(new Path2D(d));
   }
 
-  private tailWidth(n: number): number {
-    return n <= 2 ? 15 : (n <= 4 ? 13.5 : (n <= 6 ? 12 : 10.5));
+  private tailScale(n: number): number {
+    return n <= 4 ? 1.0 : (n <= 6 ? 0.97 : 0.94);
   }
 
-  private tailLength(n: number): number {
-    return n <= 5 ? 47 : 42;
+  private traceSilkyTail(ctx: CanvasRenderingContext2D): void {
+    ctx.beginPath();
+    ctx.moveTo(0, 0);
+    ctx.bezierCurveTo(-92, -116, -112, -292, -58, -448);
+    ctx.bezierCurveTo(-34, -518, -6, -566, 38, -612);
+    ctx.bezierCurveTo(18, -528, 60, -452, 80, -342);
+    ctx.bezierCurveTo(100, -228, 73, -88, 0, 0);
+    ctx.closePath();
   }
 
   private drawTails(): void {
@@ -266,48 +270,64 @@ export struct AningFox {
       angles.push(growing ? this.startAngles[i] + (targets[i] - this.startAngles[i]) * p : targets[i] * q);
       alphas.push(growing ? (i === this.newIndex ? this.easeOut(this.phase(this.anim, 0, 0.7)) : 1) : q);
     }
-    const w: number = growing ? this.tailWidth(this.oldCount) + (this.tailWidth(n) - this.tailWidth(this.oldCount)) * p : this.tailWidth(n);
-    const ry: number = growing ? this.tailLength(this.oldCount) + (this.tailLength(n) - this.tailLength(this.oldCount)) * p : this.tailLength(n);
+    const scale: number = growing
+      ? this.tailScale(this.oldCount) + (this.tailScale(n) - this.tailScale(this.oldCount)) * p
+      : this.tailScale(n);
     const glow: number = n === 9 ? (growing ? this.phase(this.anim, 0.5, 1) : this.phase(t, 0.62, 0.92)) : 0;
-    this.drawTailsAt(angles, alphas, w, ry, glow, growing ? this.newIndex : -1);
+    this.drawTailsAt(angles, alphas, scale, glow, growing ? this.newIndex : -1);
   }
 
-  private drawTailsAt(angles: number[], alphas: number[], w: number, ry: number,
+  private drawTailsAt(angles: number[], alphas: number[], scale: number,
     glow: number, inkIndex: number): void {
     const colors: CoatColors = coatColors(this.previewCoat || (this.decorated ? this.coat : 'snow'));
     const ctx: CanvasRenderingContext2D = this.tailCtx;
     this.prepare(ctx);
-    ctx.globalAlpha = glow;
     if (glow > 0) {
-      ctx.fillStyle = C_GLOW;
+      const halo: CanvasGradient = ctx.createRadialGradient(100, 102, 8, 100, 102, 96);
+      halo.addColorStop(0, `rgba(${colors.tailAura}, ${0.20 * glow})`);
+      halo.addColorStop(0.65, `rgba(${colors.tailAura}, ${0.06 * glow})`);
+      halo.addColorStop(1, `rgba(${colors.tailAura}, 0)`);
+      ctx.fillStyle = halo;
       ctx.beginPath();
-      ctx.arc(100, 112, 92, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.fillStyle = C_GLOW_INNER;
-      ctx.beginPath();
-      ctx.arc(100, 112, 70, 0, Math.PI * 2);
+      ctx.arc(100, 102, 96, 0, Math.PI * 2);
       ctx.fill();
     }
-    ctx.globalAlpha = 1;
-    const cy: number = 166 - ry;
+    const rootX: number = 100;
+    const rootY: number = 149.4;
+    const unit: number = 0.2054 * scale;
+    const ordered: number[] = [];
     for (let i: number = 0; i < angles.length; i++) {
+      ordered.push(i);
+    }
+    ordered.sort((a: number, b: number) => Math.abs(angles[b]) - Math.abs(angles[a]));
+    for (let k: number = 0; k < ordered.length; k++) {
+      const i: number = ordered[k];
+      const baseAngle: number = angles[i];
+      const dist: number = Math.abs(baseAngle) / 84.0;
+      const lengthFactor: number = 1.05 - dist * 0.11;
+      const mirror: number = baseAngle < 0 ? -1 : 1;
       ctx.save();
-      ctx.translate(100, 168);
-      ctx.rotate(angles[i] * Math.PI / 180);
+      ctx.translate(rootX, rootY);
+      ctx.rotate(baseAngle * Math.PI / 180);
+      ctx.scale(unit * mirror * lengthFactor, unit * lengthFactor);
       ctx.globalAlpha = alphas[i];
-      ctx.beginPath();
-      ctx.ellipse(0, cy - 168, w, ry, 0, 0, Math.PI * 2);
-      ctx.fillStyle = colors.tail;
+      const grad: CanvasGradient = ctx.createLinearGradient(0, 0, 34, -610);
+      grad.addColorStop(0.0, colors.tailRoot);
+      grad.addColorStop(0.52, colors.tailMid);
+      grad.addColorStop(0.92, colors.tailTip);
+      grad.addColorStop(1.0, 'rgba(255, 255, 255, 0.95)');
+      this.traceSilkyTail(ctx);
+      ctx.fillStyle = grad;
       ctx.fill();
-      ctx.strokeStyle = colors.tailLine;
-      ctx.lineWidth = 1.3;
+      ctx.strokeStyle = 'rgba(255, 255, 255, 0.55)';
+      ctx.lineWidth = 2.2;
       ctx.stroke();
       ctx.globalAlpha = 1;
       if (i === inkIndex) {
         const p: number = this.phase(this.anim, 0.1, 1);
         ctx.beginPath();
-        ctx.arc(0, cy - 168 - ry * 0.6, 4 + 22 * p, 0, Math.PI * 2);
-        ctx.fillStyle = `rgba(42,37,33,${0.10 * (1 - p)})`;
+        ctx.arc(16, -420, 20 + 96 * p, 0, Math.PI * 2);
+        ctx.fillStyle = `rgba(${colors.tailAura}, ${0.22 * (1 - p)})`;
         ctx.fill();
       }
       ctx.restore();
@@ -398,9 +418,15 @@ export struct AningFox {
     this.bodyFill(ctx, face, colors.body, t);
     this.bodyStroke(ctx, face, colors.faceLine, 1.2, t);
 
-    // 眉心花钿：九尾时变金色
-    ctx.globalAlpha = this.phase(t, 0.88, 1);
-    this.fillPath(ctx, 'M100 78.5 Q102.6 83 100 88 Q97.4 83 100 78.5 Z', n === 9 ? C_GOLD : C_CINNABAR);
+    // 眉心三瓣莲花钿：1-8 尾朱砂，九尾鎏金
+    const huadianAlpha: number = this.phase(t, 0.88, 1);
+    const huadianColor: string = n === 9 ? C_GOLD : C_CINNABAR;
+    ctx.globalAlpha = huadianAlpha;
+    this.fillPath(ctx, 'M100 77.2 Q102.2 81.6 100 85.2 Q97.8 81.6 100 77.2 Z', huadianColor);
+    ctx.globalAlpha = huadianAlpha * 0.92;
+    this.fillPath(ctx, 'M95.6 80.2 Q98.0 82.2 98.2 85.0 Q95.4 83.4 95.6 80.2 Z', huadianColor);
+    this.fillPath(ctx, 'M104.4 80.2 Q102.0 82.2 101.8 85.0 Q104.6 83.4 104.4 80.2 Z', huadianColor);
+    ctx.globalAlpha = huadianAlpha;
 
     // 鼻子
     this.fillPath(ctx, 'M97.5 108 L102.5 108 L100 111 Z', colors.eye);

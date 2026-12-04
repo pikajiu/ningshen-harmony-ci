@@ -10,17 +10,19 @@ class SoundTask {
   private onReleased: () => void;
   private path: string;
   private looping: boolean;
+  private volume: number;
   private closed: boolean = false;
   private opened: boolean = false;
   private player: Promise<media.AVPlayer>;
   private loading: Promise<void> = Promise.resolve();
   private cleanup: Promise<void> | undefined = undefined;
 
-  constructor(context: Context, name: string, looping: boolean, onReleased: () => void) {
+  constructor(context: Context, path: string, looping: boolean, volume: number, onReleased: () => void) {
     this.onReleased = onReleased;
     this.context = context;
-    this.path = `sounds/${name}.mp3`;
+    this.path = path;
     this.looping = looping;
+    this.volume = volume;
     this.player = media.createAVPlayer();
   }
 
@@ -74,7 +76,7 @@ class SoundTask {
         await player.prepare();
       } else if (state === 'prepared') {
         player.loop = this.looping;
-        player.setVolume(this.looping ? 0.35 : 0.6);
+        player.setVolume(this.volume);
         await player.play();
       } else if (state === 'completed') {
         this.release();
@@ -116,15 +118,49 @@ class SoundTask {
 }
 
 export class SoundPlayer {
+  private static readonly NOISE_KEYS: string[] = ['off', 'rain', 'wind', 'stream', 'ocean', 'fire', 'brown'];
   private static noise: SoundTask | undefined = undefined;
   private static tasks: SoundTask[] = [];
   private static noiseWork: Promise<void> = Promise.resolve();
   private static noiseVersion: number = 0;
 
+  static noiseLabel(kind: string, offLabel: string = '关'): string {
+    if (kind === 'rain') { return '细雨'; }
+    if (kind === 'wind') { return '风铃'; }
+    if (kind === 'stream') { return '山间溪流'; }
+    if (kind === 'ocean') { return '夜海潮汐'; }
+    if (kind === 'fire') { return '围炉柴火'; }
+    if (kind === 'brown') { return '温润棕噪'; }
+    return offLabel;
+  }
+
+  static nextNoise(kind: string): string {
+    const index: number = SoundPlayer.NOISE_KEYS.indexOf(kind);
+    if (index < 0) {
+      return 'rain';
+    }
+    return SoundPlayer.NOISE_KEYS[(index + 1) % SoundPlayer.NOISE_KEYS.length];
+  }
+
+  private static noisePath(kind: string): string | undefined {
+    if (kind === 'rain' || kind === 'wind' || kind === 'stream' ||
+      kind === 'ocean' || kind === 'fire' || kind === 'brown') {
+      return `sounds/ambient_${kind}.wav`;
+    }
+    return undefined;
+  }
+
+  private static noiseVolume(kind: string): number {
+    if (kind === 'rain' || kind === 'wind') {
+      return 0.55;
+    }
+    return 0.42;
+  }
+
   static playChime(context: Context): void {
     try {
       if (AppStorage.get<boolean>('chimeEnabled') === true) {
-        SoundPlayer.launch(context, 'chime', false);
+        SoundPlayer.launch(context, 'sounds/chime.mp3', false, 0.6);
       }
     } catch (e) {
       hilog.warn(0x0000, 'SoundPlayer', '提示音不可用');
@@ -133,13 +169,15 @@ export class SoundPlayer {
 
   static startNoise(context: Context, kind: string): void {
     SoundPlayer.stopNoise();
-    if (kind !== 'rain' && kind !== 'pages' && kind !== 'wind') {
+    const path: string | undefined = SoundPlayer.noisePath(kind);
+    if (path === undefined) {
       return;
     }
+    const volume: number = SoundPlayer.noiseVolume(kind);
     const version: number = SoundPlayer.noiseVersion;
     SoundPlayer.noiseWork = SoundPlayer.noiseWork.then(() => {
       if (version === SoundPlayer.noiseVersion) {
-        SoundPlayer.noise = SoundPlayer.launch(context, kind, true);
+        SoundPlayer.noise = SoundPlayer.launch(context, path, true, volume);
       }
     }).catch(() => {
       hilog.warn(0x0000, 'SoundPlayer', '白噪声不可用');
@@ -165,8 +203,8 @@ export class SoundPlayer {
     await SoundPlayer.noiseWork;
   }
 
-  private static launch(context: Context, name: string, looping: boolean): SoundTask {
-    const task: SoundTask = new SoundTask(context, name, looping, () => {
+  private static launch(context: Context, path: string, looping: boolean, volume: number): SoundTask {
+    const task: SoundTask = new SoundTask(context, path, looping, volume, () => {
       SoundPlayer.tasks = SoundPlayer.tasks.filter((item: SoundTask) => item !== task);
       if (SoundPlayer.noise === task) {
         SoundPlayer.noise = undefined;

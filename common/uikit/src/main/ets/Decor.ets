@@ -8,14 +8,14 @@ export interface DecorItem {
 }
 
 export const COATS: DecorItem[] = [
-  { key: 'snow', name: '雪白', line: '初见时的样子', cost: 0, unlockTails: 1, swatch: '#EEE4D4' },
-  { key: 'moon', name: '月白', line: '像月光落在雪上', cost: 0, unlockTails: 3, swatch: '#E3E7E5' },
-  { key: 'ash', name: '霜灰', line: '清晨窗上的薄霜', cost: 0, unlockTails: 6, swatch: '#D7CFC4' },
-  { key: 'autumn', name: '秋金', line: '九尾时的一身秋光', cost: 0, unlockTails: 9, swatch: '#ECD2AA' },
-  { key: 'apricot', name: '杏花', line: '春雨后的第一枝', cost: 400, unlockTails: 1, swatch: '#F6DACF' },
-  { key: 'dai', name: '青黛', line: '远山的颜色', cost: 400, unlockTails: 1, swatch: '#C6D2D7' },
-  { key: 'maple', name: '丹枫', line: '秋山里的一点红', cost: 600, unlockTails: 1, swatch: '#DE8C52' },
-  { key: 'jade', name: '墨玉', line: '夜读时的模样', cost: 900, unlockTails: 1, swatch: '#36302C' },
+  { key: 'snow', name: '雪白', line: '初见时的本源模样', cost: 0, unlockTails: 1, swatch: '#EAE3D7' },
+  { key: 'wisteria', name: '紫藤', line: '山海明月下垂落的淡紫花穗', cost: 0, unlockTails: 3, swatch: '#C4B0DF' },
+  { key: 'moon', name: '竹青', line: '深林晨露里的嫩竹新芽', cost: 0, unlockTails: 6, swatch: '#B3CEBA' },
+  { key: 'autumn', name: '琥珀', line: '九尾时的一身秋光', cost: 0, unlockTails: 9, swatch: '#E5C487' },
+  { key: 'apricot', name: '桃夭', line: '春雨后的第一枝', cost: 400, unlockTails: 1, swatch: '#E8B6B4' },
+  { key: 'dai', name: '天青', line: '雨过天青，远山微岚', cost: 400, unlockTails: 1, swatch: '#A8C6C8' },
+  { key: 'maple', name: '丹枫', line: '秋山里的一点红', cost: 600, unlockTails: 1, swatch: '#DF9B78' },
+  { key: 'jade', name: '墨韵', line: '夜读松烟，尾尖晕墨', cost: 900, unlockTails: 1, swatch: '#5B606B' },
 ];
 
 export const CUSHIONS: DecorItem[] = [
@@ -47,27 +47,60 @@ export interface CoatColors {
   earInner: string;
   tail: string;
   tailLine: string;
+  tailRoot: string;
+  tailMid: string;
+  tailTip: string;
+  tailAura: string;
   eye: string;
 }
 
 export function coatColors(key: string): CoatColors {
   switch (key) {
+    case 'wisteria':
+      return {
+        body: '#FFFDF8', bodyLine: '#D9CCB9', faceLine: '#E4DACB', chest: '#FFFFFF', earInner: '#EDDFD3',
+        tail: '#C4B0DF', tailLine: '#9A7EC0', tailRoot: '#9A7EC0', tailMid: '#C4B0DF', tailTip: '#F4EFFA', tailAura: '185, 150, 230', eye: '#2A2521'
+      };
     case 'moon':
-      return { body: '#F7F7F3', bodyLine: '#C9CFCC', faceLine: '#DADFDC', chest: '#FFFFFF', earInner: '#E4E3E6', tail: '#E3E7E5', tailLine: '#AEB8B5', eye: '#2A2521' };
+      return {
+        body: '#FFFDF8', bodyLine: '#D9CCB9', faceLine: '#E4DACB', chest: '#FFFFFF', earInner: '#EDDFD3',
+        tail: '#B3CEBA', tailLine: '#7FA68A', tailRoot: '#7FA68A', tailMid: '#B3CEBA', tailTip: '#EFF6F1', tailAura: '154, 196, 166', eye: '#2A2521'
+      };
     case 'ash':
-      return { body: '#EEEAE4', bodyLine: '#BDB3A7', faceLine: '#D3CBC1', chest: '#F8F5F0', earInner: '#E0D6CE', tail: '#D7CFC4', tailLine: '#A3978A', eye: '#2A2521' };
+      return {
+        body: '#FFFDF8', bodyLine: '#D9CCB9', faceLine: '#E4DACB', chest: '#FFFFFF', earInner: '#EDDFD3',
+        tail: '#C5CBD0', tailLine: '#9BA3AA', tailRoot: '#9BA3AA', tailMid: '#C5CBD0', tailTip: '#F1F3F5', tailAura: '180, 188, 196', eye: '#2A2521'
+      };
     case 'autumn':
-      return { body: '#FFF8EE', bodyLine: '#D9C3A0', faceLine: '#E8D7BC', chest: '#FFFDF7', earInner: '#F1D9C3', tail: '#ECD2AA', tailLine: '#C29A63', eye: '#2A2521' };
+      return {
+        body: '#FFFDF8', bodyLine: '#D9CCB9', faceLine: '#E4DACB', chest: '#FFFFFF', earInner: '#EDDFD3',
+        tail: '#E5C487', tailLine: '#C7964A', tailRoot: '#C7964A', tailMid: '#E5C487', tailTip: '#FBF4E4', tailAura: '223, 184, 107', eye: '#2A2521'
+      };
     case 'apricot':
-      return { body: '#FCEFE9', bodyLine: '#E3C1B3', faceLine: '#ECD3C8', chest: '#FFFFFF', earInner: '#F3C8BE', tail: '#F6DACF', tailLine: '#D9A897', eye: '#2A2521' };
+      return {
+        body: '#FFFDF8', bodyLine: '#D9CCB9', faceLine: '#E4DACB', chest: '#FFFFFF', earInner: '#EDDFD3',
+        tail: '#E8B6B4', tailLine: '#CE8688', tailRoot: '#CE8688', tailMid: '#E8B6B4', tailTip: '#FBF0EE', tailAura: '230, 166, 168', eye: '#2A2521'
+      };
     case 'dai':
-      return { body: '#E2E8EA', bodyLine: '#A3B2B8', faceLine: '#BFCACE', chest: '#F7FAFA', earInner: '#C8D3D8', tail: '#C6D2D7', tailLine: '#8D9EA6', eye: '#2A2521' };
+      return {
+        body: '#FFFDF8', bodyLine: '#D9CCB9', faceLine: '#E4DACB', chest: '#FFFFFF', earInner: '#EDDFD3',
+        tail: '#A8C6C8', tailLine: '#6E999E', tailRoot: '#6E999E', tailMid: '#A8C6C8', tailTip: '#EFF6F6', tailAura: '142, 186, 192', eye: '#2A2521'
+      };
     case 'maple':
-      return { body: '#E39A62', bodyLine: '#BF7642', faceLine: '#CC8452', chest: '#FFF7EE', earInner: '#6B4532', tail: '#DE8C52', tailLine: '#B4693A', eye: '#2A2521' };
+      return {
+        body: '#FFFDF8', bodyLine: '#D9CCB9', faceLine: '#E4DACB', chest: '#FFFFFF', earInner: '#EDDFD3',
+        tail: '#DF9B78', tailLine: '#BD6442', tailRoot: '#BD6442', tailMid: '#DF9B78', tailTip: '#FBF0E9', tailAura: '217, 139, 102', eye: '#2A2521'
+      };
     case 'jade':
-      return { body: '#3D3733', bodyLine: '#25201D', faceLine: '#514842', chest: '#E7DECF', earInner: '#665B52', tail: '#36302C', tailLine: '#1F1B18', eye: '#E7DECF' };
+      return {
+        body: '#FFFDF8', bodyLine: '#D9CCB9', faceLine: '#E4DACB', chest: '#FFFFFF', earInner: '#EDDFD3',
+        tail: '#8E939E', tailLine: '#4A4E58', tailRoot: '#4A4E58', tailMid: '#8E939E', tailTip: '#ECEDF0', tailAura: '122, 128, 142', eye: '#2A2521'
+      };
     default:
-      return { body: '#FFFDF8', bodyLine: '#D9CCB9', faceLine: '#E4DACB', chest: '#FFFFFF', earInner: '#EDDFD3', tail: '#EEE4D4', tailLine: '#C9B9A2', eye: '#2A2521' };
+      return {
+        body: '#FFFDF8', bodyLine: '#D9CCB9', faceLine: '#E4DACB', chest: '#FFFFFF', earInner: '#EDDFD3',
+        tail: '#EAE3D7', tailLine: '#D8CEBE', tailRoot: '#D8CEBE', tailMid: '#EAE3D7', tailTip: '#FAF7F2', tailAura: '216, 206, 190', eye: '#2A2521'
+      };
   }
 }
 

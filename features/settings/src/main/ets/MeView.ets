@@ -9,7 +9,7 @@ import { StudyStore } from '@ns/data';
 import { FoxArchive } from '@ns/data';
 import router from '@ohos.router';
 import promptAction from '@ohos.promptAction';
-import { resetAppState, StateKeys, Routes } from '@ns/core';
+import { resetAppState, StateKeys, Routes, SoundPlayer } from '@ns/core';
 
 import { DailyReminder, ReminderResult } from './DailyReminder';
 
@@ -121,8 +121,7 @@ export struct MeView {
     } else if (label === '专注后休息') {
       this.breakMinutes = this.breakMinutes === 5 ? 10 : (this.breakMinutes === 10 ? 0 : 5);
     } else if (label === '白噪音') {
-      this.whiteNoise = this.whiteNoise === 'off' ? 'rain' :
-        (this.whiteNoise === 'rain' ? 'pages' : (this.whiteNoise === 'pages' ? 'wind' : 'off'));
+      this.whiteNoise = SoundPlayer.nextNoise(this.whiteNoise);
     } else if (label === '走神提醒语气') {
       this.reminderTone = this.reminderTone === '温柔' ? '严格' : (this.reminderTone === '严格' ? '幽默' : '温柔');
     } else if (label === '隐私政策' || label === '用户协议') {
@@ -181,10 +180,7 @@ export struct MeView {
   }
 
   private noiseLabel(): string {
-    if (this.whiteNoise === 'rain') { return '雨打芭蕉'; }
-    if (this.whiteNoise === 'pages') { return '翻书声'; }
-    if (this.whiteNoise === 'wind') { return '风铃'; }
-    return '关';
+    return SoundPlayer.noiseLabel(this.whiteNoise);
   }
 
   private pickReminderTime(): void {

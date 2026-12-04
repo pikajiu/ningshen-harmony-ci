@@ -3,7 +3,7 @@ import { CONTENT_MAX_WIDTH, LineIcon } from '@ns/uikit';
 import { router } from '@kit.ArkUI';
 import { AningFox } from '@ns/uikit';
 import { hilog } from '@kit.PerformanceAnalysisKit';
-import { todayKey, Routes } from '@ns/core';
+import { todayKey, Routes, SoundPlayer } from '@ns/core';
 import { DayTotal, StudyStore } from '@ns/data';
 import { PickerSheet } from './PickerSheet';
 import { formatHours, hoursToNextTail, tailName, tailThresholds, tailsAt, MAX_TAILS, foxTouchLine, Haptics } from '@ns/core';
@@ -30,7 +30,6 @@ export struct HomeView {
   @State wideContentWidth: number = 1336;
   @State wideContentHeight: number = 960;
   private durations: number[] = [25, 45, 60];
-  private noiseKeys: string[] = ['off', 'rain', 'pages', 'wind'];
   onOpenPractice: () => void = () => {};
   @State pickerVisible: boolean = false;
   @State averageDailyHours: number = 0;
@@ -239,12 +238,11 @@ export struct HomeView {
   }
 
   private noiseName(): string {
-    return this.whiteNoise === 'rain' ? '雨打芭蕉' : (this.whiteNoise === 'pages' ? '翻书声' :
-      (this.whiteNoise === 'wind' ? '风铃' : '白噪音：关'));
+    return SoundPlayer.noiseLabel(this.whiteNoise, '白噪音：关');
   }
 
   private cycleNoise(): void {
-    this.whiteNoise = this.noiseKeys[(this.noiseKeys.indexOf(this.whiteNoise) + 1) % this.noiseKeys.length];
+    this.whiteNoise = SoundPlayer.nextNoise(this.whiteNoise);
   }
 
   private openRoute(name: string): void {
