@@ -117,6 +117,7 @@ struct Policy {
                 }
                   .width('100%').constraintSize({ minHeight: 48 }).padding(16).borderRadius(16).align(Alignment.Start)
                   .backgroundColor(this.selectedHeading === index ? $r('app.color.ink') : $r('app.color.paper'))
+                  .accessibilityText(`${this.clean(line.substring(3))}${this.selectedHeading === index ? '，当前章节' : ''}`)
                   .onClick((): void => {
                     const offset: number | undefined = this.headingOffsets.get(index);
                     if (offset !== undefined) {
@@ -183,6 +184,7 @@ struct Policy {
             }
               .constraintSize({ minHeight: 48 }).margin({ right: 8, bottom: 8 }).padding(16).borderRadius(16).align(Alignment.Start)
               .backgroundColor(this.selectedHeading === index ? $r('app.color.ink') : $r('app.color.paper'))
+              .accessibilityText(`${this.clean(line.substring(3))}${this.selectedHeading === index ? '，当前章节' : ''}`)
               .onClick((): void => {
               const offset: number | undefined = this.headingOffsets.get(index);
               if (offset !== undefined) {
@@ -220,7 +222,7 @@ struct Policy {
         Row() {
           Column() {
             Row({ space: 8 }) {
-              Button('←', { type: ButtonType.Normal }).width(44).height(44).fontSize(26)
+              Button('←', { type: ButtonType.Normal }).width(48).height(48).fontSize(26)
                 .backgroundColor(Color.Transparent).fontColor($r('app.color.ink'))
                 .accessibilityText('返回').onClick((): void => { router.back(); })
               Text(this.doc === 'terms' ? '用户协议' : '隐私政策').fontSize(26)

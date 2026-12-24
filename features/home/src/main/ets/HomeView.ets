@@ -1,6 +1,6 @@
 import { WIDE_LAYOUT_KEY, TALL_LAYOUT_KEY } from '@ns/core';
 import { CONTENT_MAX_WIDTH, LineIcon } from '@ns/uikit';
-import { router } from '@kit.ArkUI';
+import { promptAction, router } from '@kit.ArkUI';
 import { AningFox } from '@ns/uikit';
 import { hilog } from '@kit.PerformanceAnalysisKit';
 import { todayKey, Routes, SoundPlayer } from '@ns/core';
@@ -31,7 +31,8 @@ export struct HomeView {
   @State wideContentHeight: number = 960;
   private durations: number[] = [25, 45, 60];
   onOpenPractice: () => void = () => {};
-  @State pickerVisible: boolean = false;
+  @Link pickerVisible: boolean;
+  private routePending: boolean = false;
   @State averageDailyHours: number = 0;
   @State currentDay: string = todayKey(new Date());
   @State contentHeight: number = 0;
@@ -223,7 +224,10 @@ export struct HomeView {
 
   private addSubject(): void {
     const name: string = this.newSubject.trim();
-    if (name.length === 0) { return; }
+    if (name.length === 0) {
+      promptAction.showToast({ message: '请输入科目名称' });
+      return;
+    }
     const names: string[] = this.subjects();
     if (names.indexOf(name) < 0) { names.push(name); }
     this.savedSubjects = JSON.stringify(names);
@@ -246,15 +250,23 @@ export struct HomeView {
   }
 
   private openRoute(name: string): void {
+    if (this.routePending) { return; }
+    this.routePending = true;
     router.pushNamedRoute({ name: name }).catch((e: Object): void => {
       hilog.error(0x0000, 'HomeView', '打开页面失败：%{public}s', String(e));
+      this.routePending = false;
+      promptAction.showToast({ message: '页面打开失败，请重试' });
     });
   }
 
   private openGoalSetup(): void {
+    if (this.routePending) { return; }
+    this.routePending = true;
     const params: GoalStepParams = { step: 'goal' };
     router.pushNamedRoute({ name: Routes.ONBOARDING, params: params }).catch((e: Object): void => {
       hilog.error(0x0000, 'HomeView', '打开目标设置失败：%{public}s', String(e));
+      this.routePending = false;
+      promptAction.showToast({ message: '目标设置打开失败，请重试' });
     });
   }
 
@@ -323,18 +335,19 @@ export struct HomeView {
               .fontSize(15).fontColor(this.subject === name ? $r('app.color.on_ink') : $r('app.color.ink'))
               .backgroundColor(this.subject === name ? $r('app.color.ink') : $r('app.color.card'))
               .border({ width: 1, color: $r('app.color.line') })
+              .accessibilityText(`${name}${this.subject === name ? '，已选中' : ''}`)
               .onClick((): void => { this.subject = name; })
           }, (name: string): string => name)
-          Button('+ 新科目').height(44).fontColor($r('app.color.muted'))
+          Button('+ 新科目').height(48).fontColor($r('app.color.muted'))
             .backgroundColor($r('app.color.paper')).border({ width: 1, color: $r('app.color.subject_outline'), style: BorderStyle.Dashed })
             .onClick((): void => { this.addingSubject = !this.addingSubject; })
         }.width('100%')
         if (this.addingSubject) {
           Row({ space: 8 }) {
-            TextInput({ placeholder: '输入新科目', text: this.newSubject }).height(44).layoutWeight(1).maxLength(12)
+            TextInput({ placeholder: '输入新科目', text: this.newSubject }).height(48).layoutWeight(1).maxLength(12)
               .fontColor($r('app.color.ink')).backgroundColor($r('app.color.card'))
               .onChange((value: string): void => { this.newSubject = value; }).onSubmit((): void => this.addSubject())
-            Button('添加').height(44).fontColor($r('app.color.on_ink')).backgroundColor($r('app.color.ink'))
+            Button('添加').height(48).fontColor($r('app.color.on_ink')).backgroundColor($r('app.color.ink'))
               .onClick((): void => this.addSubject())
           }
         }
@@ -344,15 +357,18 @@ export struct HomeView {
             Button(`${minutes} 分`).height(44).margin({ right: 10, bottom: 8 })
               .fontColor(this.pomodoroMinutes === minutes ? $r('app.color.on_ink') : $r('app.color.ink'))
               .backgroundColor(this.pomodoroMinutes === minutes ? $r('app.color.ink') : $r('app.color.card'))
+              .accessibilityText(`${minutes} 分钟${this.pomodoroMinutes === minutes ? '，已选中' : ''}`)
               .onClick((): void => { this.pomodoroMinutes = minutes; this.customVisible = false; })
           }, (minutes: number): string => `${minutes}`)
           Button(`自定义 ${this.customMinutes}`).height(44).margin({ right: 10, bottom: 8 })
             .fontColor(this.pomodoroMinutes > 0 && this.durations.indexOf(this.pomodoroMinutes) < 0 ? $r('app.color.on_ink') : $r('app.color.ink'))
             .backgroundColor(this.pomodoroMinutes > 0 && this.durations.indexOf(this.pomodoroMinutes) < 0 ? $r('app.color.ink') : $r('app.color.card'))
+            .accessibilityText(`自定义 ${this.customMinutes} 分钟${this.pomodoroMinutes > 0 && this.durations.indexOf(this.pomodoroMinutes) < 0 ? '，已选中' : ''}`)
             .onClick((): void => { this.pomodoroMinutes = this.customMinutes; this.customVisible = !this.customVisible; })
           Button('不限时').height(44)
             .fontColor(this.pomodoroMinutes === 0 ? $r('app.color.on_ink') : $r('app.color.ink'))
             .backgroundColor(this.pomodoroMinutes === 0 ? $r('app.color.ink') : $r('app.color.card'))
+            .accessibilityText(this.pomodoroMinutes === 0 ? '不限时，已选中' : '不限时')
             .onClick((): void => { this.pomodoroMinutes = 0; this.customVisible = false; })
         }.width('100%')
         if (this.customVisible) {
@@ -433,7 +449,7 @@ export struct HomeView {
       Row() {
         Text('这一周').fontSize(15).fontWeight(FontWeight.Bold).fontColor($r('app.color.ink'))
         Blank()
-        Button('学习报告 ›').height(44).fontSize(13).fontColor($r('app.color.muted'))
+        Button('学习报告 ›').height(48).fontSize(13).fontColor($r('app.color.muted'))
           .backgroundColor($r('app.color.card')).onClick((): void => this.openRoute(Routes.REPORT))
       }.width('100%')
       if (this.weekFailed) {
@@ -524,7 +540,9 @@ export struct HomeView {
         this.wideContentWidth = Number(area.width);
         this.wideContentHeight = Number(area.height);
       })
-      .onVisibleAreaChange([0], (visible: boolean): void => { if (visible) { this.refreshExamPlan(); } })
+      .onVisibleAreaChange([0], (visible: boolean): void => {
+        if (visible) { this.routePending = false; this.refreshExamPlan(); }
+      })
   }
 
   @Builder
@@ -568,18 +586,19 @@ export struct HomeView {
               .fontSize(15).fontColor(this.subject === name ? $r('app.color.on_ink') : $r('app.color.ink'))
               .backgroundColor(this.subject === name ? $r('app.color.ink') : $r('app.color.card'))
               .border({ width: 1, color: $r('app.color.line') })
+              .accessibilityText(`${name}${this.subject === name ? '，已选中' : ''}`)
               .onClick((): void => { this.subject = name; })
           }, (name: string): string => name)
-          Button('+ 新科目').height(44).fontColor($r('app.color.muted'))
+          Button('+ 新科目').height(48).fontColor($r('app.color.muted'))
             .backgroundColor($r('app.color.paper')).border({ width: 1, color: $r('app.color.subject_outline'), style: BorderStyle.Dashed })
             .onClick((): void => { this.addingSubject = !this.addingSubject; })
         }.width('100%')
         if (this.addingSubject) {
           Row({ space: 8 }) {
-            TextInput({ placeholder: '输入新科目', text: this.newSubject }).height(44).layoutWeight(1).maxLength(12)
+            TextInput({ placeholder: '输入新科目', text: this.newSubject }).height(48).layoutWeight(1).maxLength(12)
               .fontColor($r('app.color.ink')).backgroundColor($r('app.color.card'))
               .onChange((value: string): void => { this.newSubject = value; }).onSubmit((): void => this.addSubject())
-            Button('添加').height(44).fontColor($r('app.color.on_ink')).backgroundColor($r('app.color.ink'))
+            Button('添加').height(48).fontColor($r('app.color.on_ink')).backgroundColor($r('app.color.ink'))
               .onClick((): void => this.addSubject())
           }
         }
@@ -589,15 +608,18 @@ export struct HomeView {
             Button(`${minutes} 分`).height(44).margin({ right: 10, bottom: 8 })
               .fontColor(this.pomodoroMinutes === minutes ? $r('app.color.on_ink') : $r('app.color.ink'))
               .backgroundColor(this.pomodoroMinutes === minutes ? $r('app.color.ink') : $r('app.color.card'))
+              .accessibilityText(`${minutes} 分钟${this.pomodoroMinutes === minutes ? '，已选中' : ''}`)
               .onClick((): void => { this.pomodoroMinutes = minutes; this.customVisible = false; })
           }, (minutes: number): string => `${minutes}`)
           Button(`自定义 ${this.customMinutes}`).height(44).margin({ right: 10, bottom: 8 })
             .fontColor(this.pomodoroMinutes > 0 && this.durations.indexOf(this.pomodoroMinutes) < 0 ? $r('app.color.on_ink') : $r('app.color.ink'))
             .backgroundColor(this.pomodoroMinutes > 0 && this.durations.indexOf(this.pomodoroMinutes) < 0 ? $r('app.color.ink') : $r('app.color.card'))
+            .accessibilityText(`自定义 ${this.customMinutes} 分钟${this.pomodoroMinutes > 0 && this.durations.indexOf(this.pomodoroMinutes) < 0 ? '，已选中' : ''}`)
             .onClick((): void => { this.pomodoroMinutes = this.customMinutes; this.customVisible = !this.customVisible; })
           Button('不限时').height(44)
             .fontColor(this.pomodoroMinutes === 0 ? $r('app.color.on_ink') : $r('app.color.ink'))
             .backgroundColor(this.pomodoroMinutes === 0 ? $r('app.color.ink') : $r('app.color.card'))
+            .accessibilityText(this.pomodoroMinutes === 0 ? '不限时，已选中' : '不限时')
             .onClick((): void => { this.pomodoroMinutes = 0; this.customVisible = false; })
         }.width('100%')
         if (this.customVisible) {
@@ -691,7 +713,9 @@ export struct HomeView {
       .backgroundColor($r('app.color.paper'))
       .expandSafeArea([SafeAreaType.SYSTEM], [SafeAreaEdge.TOP, SafeAreaEdge.BOTTOM])
       .onAreaChange((_oldArea: Area, area: Area): void => { this.contentHeight = Number(area.height); })
-      .onVisibleAreaChange([0], (visible: boolean): void => { if (visible) { this.refreshExamPlan(); } })
+      .onVisibleAreaChange([0], (visible: boolean): void => {
+        if (visible) { this.routePending = false; this.refreshExamPlan(); }
+      })
   }
 
   build() {
@@ -774,7 +798,7 @@ export struct HomeView {
                 .backgroundColor($r('app.color.ink'))
                 .accessibilityText(this.pomodoroMinutes === 0 ? '开始专注，不限时' : `开始专注，${this.pomodoroMinutes} 分钟`)
                 .onClick(() => {
-                router.pushNamedRoute({ name: Routes.FOCUS });
+                this.openRoute(Routes.FOCUS);
               })
 
               Row({ space: 6 }) {
@@ -854,7 +878,7 @@ export struct HomeView {
         this.contentHeight = Number(area.height);
       })
         .onVisibleAreaChange([0], (visible: boolean): void => {
-        if (visible) { this.refreshExamPlan(); }
+        if (visible) { this.routePending = false; this.refreshExamPlan(); }
       })
       PickerSheet({ visible: $pickerVisible })
     }

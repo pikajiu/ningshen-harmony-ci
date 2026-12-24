@@ -3,7 +3,7 @@ import { tailName } from '@ns/core';
 import { WIDE_LAYOUT_KEY, TALL_LAYOUT_KEY } from '@ns/core';
 import { CONTENT_MAX_WIDTH } from '@ns/uikit';
 import { applyStatusBar } from '@ns/core';
-import { router } from '@kit.ArkUI';
+import { promptAction, router } from '@kit.ArkUI';
 import { StateKeys, todayKey } from '@ns/core';
 import { DEFAULT_LONG_TERM_HOURS, totalHoursForExam, tailThresholds } from '@ns/core';
 import { AningFox } from '@ns/uikit';
@@ -36,6 +36,8 @@ struct Onboarding {
   @State longTermHours: number = DEFAULT_LONG_TERM_HOURS;
   private editing: boolean = false;
   private newCycle: boolean = false;
+  private initialGoalSignature: string = '';
+  private discardPromptOpen: boolean = false;
   private examChoices: string[] = ['考公', '考研', '考证', '其他'];
 
   onPageHide(): void {
@@ -83,6 +85,36 @@ struct Onboarding {
         }
       }
     }
+    this.initialGoalSignature = this.goalSignature();
+  }
+
+  private goalSignature(): string {
+    return `${this.foxName}|${this.hasExam}|${this.examName}|${this.examDate.getTime()}|` +
+      `${this.dailyHours}|${this.longTermHours}`;
+  }
+
+  private confirmDiscardGoal(): void {
+    if (this.discardPromptOpen) { return; }
+    this.discardPromptOpen = true;
+    promptAction.showDialog({
+      title: '放弃目标修改？',
+      message: '尚未保存的目标设置会丢失。',
+      buttons: [
+        { text: '继续编辑', color: $r('app.color.muted') },
+        { text: '放弃修改', color: $r('app.color.cinnabar_text') }
+      ]
+    }).then((result: promptAction.ShowDialogSuccessResponse): void => {
+      if (result.index === 1) { router.back(); }
+      this.discardPromptOpen = false;
+    }).catch((): void => {
+      this.discardPromptOpen = false;
+    });
+  }
+
+  onBackPress(): boolean {
+    if (!this.editing || this.goalSignature() === this.initialGoalSignature) { return false; }
+    this.confirmDiscardGoal();
+    return true;
   }
 
   private totalHours(): number {
@@ -176,7 +208,7 @@ struct Onboarding {
   stepper(label: string, total: boolean) {
     Row({ space: 4 }) {
       Text(label).fontSize(15).fontColor($r('app.color.ink')).layoutWeight(1)
-      Button('−').width(44).height(44).fontSize(18)
+      Button('−').width(48).height(48).fontSize(18)
         .backgroundColor($r('app.color.card')).fontColor($r('app.color.ink'))
         .border({ width: 1, color: $r('app.color.line') })
         .enabled(total ? this.longTermHours > 50 : this.dailyHours > 0.5)
@@ -188,7 +220,7 @@ struct Onboarding {
         })
       Text(`${total ? this.longTermHours : this.dailyHours} 小时`)
         .fontSize(15).fontColor($r('app.color.ink')).width(total ? 82 : 64).textAlign(TextAlign.Center)
-      Button('+').width(44).height(44).fontSize(18)
+      Button('+').width(48).height(48).fontSize(18)
         .backgroundColor($r('app.color.card')).fontColor($r('app.color.ink'))
         .border({ width: 1, color: $r('app.color.line') })
         .enabled(total ? this.longTermHours < 2000 : this.dailyHours < 12)
@@ -214,10 +246,12 @@ struct Onboarding {
         Button('有考试').layoutWeight(1).height(44).borderRadius(10)
           .backgroundColor(this.hasExam ? $r('app.color.card') : $r('app.color.card_soft'))
           .fontColor(this.hasExam ? $r('app.color.ink') : $r('app.color.muted'))
+          .accessibilityText(this.hasExam ? '有考试，已选中' : '有考试')
           .clickEffect({ level: ClickEffectLevel.LIGHT }).onClick(() => { this.hasExam = true; })
         Button('长期修行').layoutWeight(1).height(44).borderRadius(10)
           .backgroundColor(this.hasExam ? $r('app.color.card_soft') : $r('app.color.card'))
           .fontColor(this.hasExam ? $r('app.color.muted') : $r('app.color.ink'))
+          .accessibilityText(this.hasExam ? '长期修行' : '长期修行，已选中')
           .clickEffect({ level: ClickEffectLevel.LIGHT }).onClick(() => { this.hasExam = false; })
       }.padding(3).borderRadius(12).backgroundColor($r('app.color.card_soft'))
       if (this.hasExam) {
@@ -228,6 +262,7 @@ struct Onboarding {
               Button(choice).layoutWeight(1).height(44).fontSize(15)
                 .backgroundColor(this.examName === choice ? $r('app.color.ink') : $r('app.color.card'))
                 .fontColor(this.examName === choice ? $r('app.color.on_ink') : $r('app.color.ink'))
+                .accessibilityText(`${choice}${this.examName === choice ? '，已选中' : ''}`)
                 .clickEffect({ level: ClickEffectLevel.LIGHT }).onClick(() => { this.examName = choice; })
             }, (choice: string) => choice)
           }.width('100%')
@@ -242,6 +277,7 @@ struct Onboarding {
             Text('›').fontSize(22).fontColor($r('app.color.muted'))
           }.width('100%').constraintSize({ minHeight: 58 }).onClick(() => this.chooseDate())
             .clickEffect({ level: ClickEffectLevel.LIGHT })
+            .accessibilityText(`考试日期，${this.examDate.getFullYear()}年${this.examDate.getMonth() + 1}月${this.examDate.getDate()}日，点击选择`)
           Divider().color($r('app.color.line'))
         } else {
           this.stepper('总修行时长', true)
@@ -335,10 +371,12 @@ struct Onboarding {
         Button('有考试').layoutWeight(1).height(44).borderRadius(10)
           .backgroundColor(this.hasExam ? $r('app.color.card') : $r('app.color.card_soft'))
           .fontColor(this.hasExam ? $r('app.color.ink') : $r('app.color.muted'))
+          .accessibilityText(this.hasExam ? '有考试，已选中' : '有考试')
           .clickEffect({ level: ClickEffectLevel.LIGHT }).onClick((): void => { this.hasExam = true; })
         Button('长期修行').layoutWeight(1).height(44).borderRadius(10)
           .backgroundColor(this.hasExam ? $r('app.color.card_soft') : $r('app.color.card'))
           .fontColor(this.hasExam ? $r('app.color.muted') : $r('app.color.ink'))
+          .accessibilityText(this.hasExam ? '长期修行' : '长期修行，已选中')
           .clickEffect({ level: ClickEffectLevel.LIGHT }).onClick((): void => { this.hasExam = false; })
       }.padding(3).borderRadius(12).backgroundColor($r('app.color.card_soft'))
       if (this.hasExam) {
@@ -349,6 +387,7 @@ struct Onboarding {
               Button(choice).layoutWeight(1).height(44).fontSize(15)
                 .backgroundColor(this.examName === choice ? $r('app.color.ink') : $r('app.color.card'))
                 .fontColor(this.examName === choice ? $r('app.color.on_ink') : $r('app.color.ink'))
+                .accessibilityText(`${choice}${this.examName === choice ? '，已选中' : ''}`)
                 .clickEffect({ level: ClickEffectLevel.LIGHT }).onClick((): void => { this.examName = choice; })
             }, (choice: string): string => choice)
           }.width('100%')
@@ -363,6 +402,7 @@ struct Onboarding {
             LineIcon({ d: 'M9 5 L16 12 L9 19', iconSize: 18, color: $r('app.color.muted') })
           }.width('100%').constraintSize({ minHeight: 58 }).onClick((): void => this.chooseDate())
             .clickEffect({ level: ClickEffectLevel.LIGHT })
+            .accessibilityText(`考试日期，${this.examDate.getFullYear()}年${this.examDate.getMonth() + 1}月${this.examDate.getDate()}日，点击选择`)
           Divider().color($r('app.color.line'))
         } else {
           this.stepper('总修行时长', true)
@@ -397,10 +437,12 @@ struct Onboarding {
         Button('有考试').layoutWeight(1).height(44).borderRadius(10)
           .backgroundColor(this.hasExam ? $r('app.color.card') : $r('app.color.card_soft'))
           .fontColor(this.hasExam ? $r('app.color.ink') : $r('app.color.muted'))
+          .accessibilityText(this.hasExam ? '有考试，已选中' : '有考试')
           .clickEffect({ level: ClickEffectLevel.LIGHT }).onClick((): void => { this.hasExam = true; })
         Button('长期修行').layoutWeight(1).height(44).borderRadius(10)
           .backgroundColor(this.hasExam ? $r('app.color.card_soft') : $r('app.color.card'))
           .fontColor(this.hasExam ? $r('app.color.muted') : $r('app.color.ink'))
+          .accessibilityText(this.hasExam ? '长期修行' : '长期修行，已选中')
           .clickEffect({ level: ClickEffectLevel.LIGHT }).onClick((): void => { this.hasExam = false; })
       }.padding(3).borderRadius(12).backgroundColor($r('app.color.card_soft'))
       if (this.hasExam) {
@@ -411,6 +453,7 @@ struct Onboarding {
               Button(choice).layoutWeight(1).height(44).fontSize(15)
                 .backgroundColor(this.examName === choice ? $r('app.color.ink') : $r('app.color.card'))
                 .fontColor(this.examName === choice ? $r('app.color.on_ink') : $r('app.color.ink'))
+                .accessibilityText(`${choice}${this.examName === choice ? '，已选中' : ''}`)
                 .clickEffect({ level: ClickEffectLevel.LIGHT }).onClick((): void => { this.examName = choice; })
             }, (choice: string): string => choice)
           }.width('100%')
@@ -425,6 +468,7 @@ struct Onboarding {
             LineIcon({ d: 'M9 5 L16 12 L9 19', iconSize: 18, color: $r('app.color.muted') })
           }.width('100%').constraintSize({ minHeight: 58 }).onClick((): void => this.chooseDate())
             .clickEffect({ level: ClickEffectLevel.LIGHT })
+            .accessibilityText(`考试日期，${this.examDate.getFullYear()}年${this.examDate.getMonth() + 1}月${this.examDate.getDate()}日，点击选择`)
           Divider().color($r('app.color.line'))
         } else {
           this.stepper('总修行时长', true)

@@ -195,7 +195,7 @@ struct Done {
             Text(this.stoneHint).fontSize(13).fontColor($r('app.color.muted'))
           }
         }.layoutWeight(1).alignItems(HorizontalAlign.Start)
-        Text('去兑换 ›').fontSize(13).fontColor($r('app.color.gold')).constraintSize({ minHeight: 44 })
+        Text('去兑换 ›').fontSize(13).fontColor($r('app.color.gold')).constraintSize({ minHeight: 48 })
           .accessibilityText('去书斋商店兑换')
           .onClick(() => {
             router.pushNamedRoute({ name: Routes.SHOP }).catch((e: Object): void => {
@@ -301,7 +301,7 @@ struct Done {
             Text(this.stoneHint).fontSize(13).fontColor($r('app.color.muted'))
           }
         }.layoutWeight(1).alignItems(HorizontalAlign.Start)
-        Text('去兑换 ›').fontSize(13).fontColor($r('app.color.stone_text')).constraintSize({ minHeight: 44 })
+        Text('去兑换 ›').fontSize(13).fontColor($r('app.color.stone_text')).constraintSize({ minHeight: 48 })
           .accessibilityText('去书斋商店兑换')
           .onClick(() => {
             router.pushNamedRoute({ name: Routes.SHOP }).catch((e: Object): void => {

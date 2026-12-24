@@ -64,8 +64,17 @@ struct Index {
   private starting: boolean = false;
 
   @State currentIndex: number = 0;
+  @State pickerVisible: boolean = false;
   private tabsController: TabsController = new TabsController();
   private tabs: TabItem[] = [{ title: '学习' }, { title: '修行' }, { title: '我的' }];
+
+  onBackPress(): boolean {
+    if (this.pickerVisible) {
+      this.pickerVisible = false;
+      return true;
+    }
+    return false;
+  }
 
   @Builder
   tabBar(index: number, title: string) {
@@ -154,7 +163,8 @@ struct Index {
           }
         }.width(72).height(72).borderRadius(20)
           .backgroundColor(this.currentIndex === index ? $r('app.color.ink') : $r('app.color.paper'))
-          .accessibilityText(item.title).onClick((): void => { this.selectTab(index); })
+          .accessibilityText(`${item.title}${this.currentIndex === index ? '，已选中' : ''}`)
+          .onClick((): void => { this.selectTab(index); })
       }, (item: TabItem): string => item.title)
       Blank()
       LineIcon({ d: 'M12 3 L20 12 L12 21 L4 12 Z', iconSize: 20, color: $r('app.color.stone_text') })
@@ -172,7 +182,7 @@ struct Index {
           this.wideSidebar()
           Tabs({ controller: this.tabsController, index: this.currentIndex }) {
             TabContent() {
-              HomeView({ onOpenPractice: (): void => { this.selectTab(1); } })
+              HomeView({ pickerVisible: $pickerVisible, onOpenPractice: (): void => { this.selectTab(1); } })
             }
             TabContent() { PracticeView() }
             TabContent() { MeView() }
@@ -182,7 +192,7 @@ struct Index {
         } else {
         Tabs({ barPosition: this.breakpoint === BREAKPOINT_LG ? BarPosition.Start : BarPosition.End, controller: this.tabsController }) {
           TabContent() {
-            HomeView({ onOpenPractice: () => {
+            HomeView({ pickerVisible: $pickerVisible, onOpenPractice: () => {
               this.currentIndex = 1;
               this.tabsController.changeIndex(1);
             } })

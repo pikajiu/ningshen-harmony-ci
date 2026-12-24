@@ -59,6 +59,9 @@ struct Report {
   private monthRequest: number = 0;
   private dayRequest: number = 0;
   @State loading: boolean = true;
+  @State loadError: boolean = false;
+  @State monthError: boolean = false;
+  @State selectedError: boolean = false;
   @State today: string = '';
   @State summary: DaySummary = { minutes: 0, sessions: 0, distractions: 0 };
   @State days: DayTotal[] = [];
@@ -79,14 +82,20 @@ struct Report {
     if (this.mode === ReportMode.Month) {
       this.refreshMonth();
     }
+    this.refreshReport();
+  }
+
+  private refreshReport(): void {
     this.load().catch((e: Object): void => {
       hilog.error(0x0000, 'StudyStore', '报告加载失败：%{public}s', String(e));
+      this.loadError = true;
       this.loading = false;
     });
   }
 
   private async load(): Promise<void> {
     this.loading = true;
+    this.loadError = false;
     const now: Date = new Date();
     this.today = todayKey(now);
     const monday: Date = new Date(now.getFullYear(), now.getMonth(), now.getDate());
@@ -162,6 +171,8 @@ struct Report {
   private refreshMonth(): void {
     this.loadMonth().catch((e: Object): void => {
       hilog.error(0x0000, 'StudyStore', '月报告加载失败：%{public}s', String(e));
+      this.monthError = true;
+      this.monthLoading = false;
     });
   }
 
@@ -174,10 +185,12 @@ struct Report {
     const last: Date = new Date(first.getFullYear(), first.getMonth() + 1, 0);
     this.monthTitle = `${first.getFullYear()} 年 ${first.getMonth() + 1} 月`;
     this.monthLoading = true;
+    this.monthError = false;
     this.dayRequest++;
     this.selectedDay = '';
     this.selectedSubjects = [];
     this.selectedLoading = false;
+    this.selectedError = false;
     this.monthCells = [];
     this.monthSubjects = [];
     this.monthMinutes = 0;
@@ -211,6 +224,7 @@ struct Report {
       }
     } catch (e) {
       hilog.error(0x0000, 'StudyStore', '月报告加载失败：%{public}s', String(e));
+      if (request === this.monthRequest) { this.monthError = true; }
     } finally {
       if (request === this.monthRequest) {
         this.monthLoading = false;
@@ -223,6 +237,7 @@ struct Report {
     this.selectedMinutes = cell.minutes;
     this.selectedSubjects = [];
     this.selectedLoading = true;
+    this.selectedError = false;
     const request: number = ++this.dayRequest;
     const monthRequest: number = this.monthRequest;
     this.loadSelectedDay(cell.day, request, monthRequest).catch((e: Object): void => {
@@ -238,6 +253,9 @@ struct Report {
       }
     } catch (e) {
       hilog.error(0x0000, 'StudyStore', '单日报告加载失败：%{public}s', String(e));
+      if (request === this.dayRequest && monthRequest === this.monthRequest) {
+        this.selectedError = true;
+      }
     } finally {
       if (request === this.dayRequest && monthRequest === this.monthRequest) {
         this.selectedLoading = false;
@@ -254,7 +272,8 @@ struct Report {
   }
 
   private dayDescription(cell: CalendarCell): string {
-    return `${this.dayLabel(cell.day)}，学习${formatHours(cell.minutes / 60)}`;
+    return `${this.dayLabel(cell.day)}，学习${formatHours(cell.minutes / 60)}` +
+      `${cell.day === this.today ? '，今天' : ''}${cell.day === this.selectedDay ? '，已选中' : ''}`;
   }
 
   /** 2026-10-21 → 10月21日 */
@@ -265,6 +284,42 @@ struct Report {
   // 深色两档上用反白文字，保证可读。
   private heatTextColor(minutes: number): Resource {
     return minutes >= 60 ? $r('app.color.on_ink') : $r('app.color.ink');
+  }
+
+  private retrySelectedDay(): void {
+    const cell: CalendarCell | undefined = this.monthCells.find((value: CalendarCell): boolean =>
+      value.day === this.selectedDay);
+    if (cell !== undefined) { this.selectDay(cell); }
+  }
+
+  @Builder
+  reportErrorState() {
+    Column({ space: 12 }) {
+      Text('学习记录暂时读取失败').fontSize(16).fontColor($r('app.color.muted'))
+      Button('重试').height(48).padding({ left: 24, right: 24 })
+        .backgroundColor($r('app.color.ink')).fontColor($r('app.color.on_ink'))
+        .onClick((): void => { this.refreshReport(); })
+    }.width('100%').alignItems(HorizontalAlign.Center).padding(32)
+  }
+
+  @Builder
+  monthErrorState() {
+    Column({ space: 12 }) {
+      Text('月度记录暂时读取失败').fontSize(15).fontColor($r('app.color.muted'))
+      Button('重试').height(48).padding({ left: 24, right: 24 })
+        .backgroundColor($r('app.color.ink')).fontColor($r('app.color.on_ink'))
+        .onClick((): void => { this.refreshMonth(); })
+    }.width('100%').alignItems(HorizontalAlign.Center).padding(24)
+  }
+
+  @Builder
+  selectedErrorState() {
+    Column({ space: 8 }) {
+      Text('当天科目记录读取失败').fontSize(14).fontColor($r('app.color.muted'))
+      Button('重试').height(44).padding({ left: 20, right: 20 })
+        .backgroundColor($r('app.color.card_soft')).fontColor($r('app.color.ink'))
+        .onClick((): void => { this.retrySelectedDay(); })
+    }.width('100%').alignItems(HorizontalAlign.Start)
   }
 
   @Builder
@@ -281,60 +336,68 @@ struct Report {
   monthCalendar() {
     Column({ space: 16 }) {
       Row() {
-        Button('‹', { type: ButtonType.Normal }).width(44).height(44).fontSize(26)
+        Button('‹', { type: ButtonType.Normal }).width(48).height(48).fontSize(26)
           .backgroundColor($r('app.color.card_soft')).fontColor($r('app.color.ink'))
           .enabled(this.monthOffset > -12).opacity(this.monthOffset > -12 ? 1 : 0.35)
           .accessibilityText('上个月').onClick(() => { this.changeMonth(-1); })
         Text(this.monthTitle).layoutWeight(1).textAlign(TextAlign.Center)
           .fontSize(18).fontWeight(FontWeight.Medium).fontColor($r('app.color.ink'))
-        Button('›', { type: ButtonType.Normal }).width(44).height(44).fontSize(26)
+        Button('›', { type: ButtonType.Normal }).width(48).height(48).fontSize(26)
           .backgroundColor($r('app.color.card_soft')).fontColor($r('app.color.ink'))
           .enabled(this.monthOffset < 0).opacity(this.monthOffset < 0 ? 1 : 0.35)
           .accessibilityText('下个月').onClick(() => { this.changeMonth(1); })
       }.width('100%')
       if (this.monthLoading) {
         Text('正在整理月度记录…').fontSize(14).fontColor($r('app.color.muted')).padding(24)
+      } else if (this.monthError) {
+        this.monthErrorState()
       } else {
         Text(formatHours(this.monthMinutes / 60)).fontSize(36).fontWeight(300).fontColor($r('app.color.ink'))
         Text(`学习 ${this.monthStudyDays} 天`).fontSize(14).fontColor($r('app.color.muted'))
-        Row({ space: 6 }) {
-          ForEach(this.labels, (label: string) => {
-            Text(label).layoutWeight(1).textAlign(TextAlign.Center).fontSize(12).fontColor($r('app.color.muted'))
-          }, (label: string): string => label)
-        }.width('100%')
-        Grid() {
-          ForEach(this.monthCells, (cell: CalendarCell) => {
-            GridItem() {
-              if (cell.number > 0) {
-                Button(`${cell.number}`, { type: ButtonType.Normal })
-                  .width('100%').height(36).borderRadius(8).fontSize(13)
-                  .backgroundColor(this.heatColor(cell.minutes))
-                  .fontColor(this.heatTextColor(cell.minutes))
-                  .border({ width: cell.day === this.today || cell.day === this.selectedDay ? 2 : 0,
-                    color: cell.day === this.selectedDay ? $r('app.color.cinnabar') : $r('app.color.ink') })
-                  .opacity(cell.day > this.today ? 0.35 : 1)
-                  .accessibilityText(this.dayDescription(cell))
-                  .onClick(() => { this.selectDay(cell); })
-              }
-            }
-          }, (cell: CalendarCell, index: number): string => cell.day.length > 0 ? cell.day : `blank-${index}`)
-        }.columnsTemplate('1fr 1fr 1fr 1fr 1fr 1fr 1fr').columnsGap(6).rowsGap(6)
-        .width('100%').height(Math.ceil(this.monthCells.length / 7) * 42 - 6)
+        Scroll() {
+          Column() {
+            Row() {
+              ForEach(this.labels, (label: string) => {
+                Text(label).layoutWeight(1).textAlign(TextAlign.Center).fontSize(12).fontColor($r('app.color.muted'))
+              }, (label: string): string => label)
+            }.width('100%')
+            Grid() {
+              ForEach(this.monthCells, (cell: CalendarCell) => {
+                GridItem() {
+                  if (cell.number > 0) {
+                    Button(`${cell.number}`, { type: ButtonType.Normal })
+                      .width('100%').height(44).borderRadius(8).fontSize(13)
+                      .backgroundColor(this.heatColor(cell.minutes))
+                      .fontColor(this.heatTextColor(cell.minutes))
+                      .border({ width: cell.day === this.today || cell.day === this.selectedDay ? 2 : 0,
+                        color: cell.day === this.selectedDay ? $r('app.color.cinnabar') : $r('app.color.ink') })
+                      .opacity(cell.day > this.today ? 0.35 : 1)
+                      .accessibilityText(this.dayDescription(cell))
+                      .onClick(() => { this.selectDay(cell); })
+                  }
+                }
+              }, (cell: CalendarCell, index: number): string => cell.day.length > 0 ? cell.day : `blank-${index}`)
+            }.columnsTemplate('1fr 1fr 1fr 1fr 1fr 1fr 1fr').columnsGap(0).rowsGap(6)
+            .width('100%').height(Math.ceil(this.monthCells.length / 7) * 50 - 6)
+          }.width('100%').constraintSize({ minWidth: 280 })
+        }.width('100%').scrollable(ScrollDirection.Horizontal).scrollBar(BarState.Off)
       }
-    }.width('100%').padding(22).alignItems(HorizontalAlign.Start)
+    }.width('100%').padding({ top: 16, bottom: 16, left: 8, right: 8 }).alignItems(HorizontalAlign.Start)
     .backgroundColor($r('app.color.card')).borderRadius(24)
   }
 
   @Builder
   monthReport() {
     this.monthCalendar()
-    if (!this.monthLoading) {
+    if (!this.monthLoading && !this.monthError) {
       if (this.selectedDay.length > 0) {
         Column({ space: 10 }) {
           Text(this.dayLabel(this.selectedDay)).fontSize(16).fontWeight(FontWeight.Medium).fontColor($r('app.color.ink'))
           Text(formatHours(this.selectedMinutes / 60)).fontSize(24).fontColor($r('app.color.ink'))
           if (this.selectedLoading) {
             Text('正在整理科目记录…').fontSize(14).fontColor($r('app.color.muted'))
+          } else if (this.selectedError) {
+            this.selectedErrorState()
           } else if (this.selectedSubjects.length === 0) {
             Text('当天暂无学习记录').fontSize(14).fontColor($r('app.color.muted'))
           }
@@ -382,7 +445,7 @@ struct Report {
             }.height(140).width('100%').justifyContent(FlexAlign.End)
             Text(this.labels[index]).fontSize(12)
               .fontColor(day.day === this.today ? $r('app.color.ink') : $r('app.color.muted'))
-            Text(day.day === this.today ? '今天' : ' ').fontSize(10).fontColor($r('app.color.ink'))
+            Text(day.day === this.today ? '今天' : ' ').fontSize(12).fontColor($r('app.color.ink'))
           }.layoutWeight(1)
         }, (day: DayTotal): string => day.day)
       }.width('100%').accessibilityGroup(true).accessibilityText(this.chartDescription())
@@ -443,6 +506,8 @@ struct Report {
           Column({ space: 20 }) {
             if (this.loading) {
               Text('正在整理学习记录…').fontSize(16).fontColor($r('app.color.muted'))
+            } else if (this.loadError) {
+              this.reportErrorState()
             } else if (this.mode === ReportMode.Month) {
               this.wideMonthReport()
             } else if (this.mode === ReportMode.Week) {
@@ -479,7 +544,7 @@ struct Report {
             }.height(350).width('100%').justifyContent(FlexAlign.End)
             Text(this.labels[index]).fontSize(12)
               .fontColor(day.day === this.today ? $r('app.color.ink') : $r('app.color.muted'))
-            Text(day.day === this.today ? '今天' : ' ').fontSize(10).fontColor($r('app.color.ink'))
+            Text(day.day === this.today ? '今天' : ' ').fontSize(12).fontColor($r('app.color.ink'))
           }.layoutWeight(1)
         }, (day: DayTotal): string => day.day)
       }.width('100%').accessibilityGroup(true).accessibilityText(this.chartDescription())
@@ -493,19 +558,21 @@ struct Report {
   wideMonthCalendar() {
     Column({ space: 16 }) {
       Row() {
-        Button('‹', { type: ButtonType.Normal }).width(44).height(44).fontSize(26)
+        Button('‹', { type: ButtonType.Normal }).width(48).height(48).fontSize(26)
           .backgroundColor($r('app.color.card_soft')).fontColor($r('app.color.ink'))
           .enabled(this.monthOffset > -12).opacity(this.monthOffset > -12 ? 1 : 0.35)
           .accessibilityText('上个月').onClick((): void => { this.changeMonth(-1); })
         Text(this.monthTitle).layoutWeight(1).textAlign(TextAlign.Center)
           .fontSize(18).fontWeight(FontWeight.Medium).fontColor($r('app.color.ink'))
-        Button('›', { type: ButtonType.Normal }).width(44).height(44).fontSize(26)
+        Button('›', { type: ButtonType.Normal }).width(48).height(48).fontSize(26)
           .backgroundColor($r('app.color.card_soft')).fontColor($r('app.color.ink'))
           .enabled(this.monthOffset < 0).opacity(this.monthOffset < 0 ? 1 : 0.35)
           .accessibilityText('下个月').onClick((): void => { this.changeMonth(1); })
       }.width('100%')
       if (this.monthLoading) {
         Text('正在整理月度记录…').fontSize(14).fontColor($r('app.color.muted')).padding(24)
+      } else if (this.monthError) {
+        this.monthErrorState()
       } else {
         Text(formatHours(this.monthMinutes / 60)).fontSize(36).fontWeight(300).fontColor($r('app.color.ink'))
         Text(`学习 ${this.monthStudyDays} 天`).fontSize(14).fontColor($r('app.color.muted'))
@@ -540,13 +607,15 @@ struct Report {
   @Builder
   wideMonthReport() {
     this.wideMonthCalendar()
-    if (!this.monthLoading) {
+    if (!this.monthLoading && !this.monthError) {
       if (this.selectedDay.length > 0) {
         Column({ space: 10 }) {
           Text(this.dayLabel(this.selectedDay)).fontSize(16).fontWeight(FontWeight.Medium).fontColor($r('app.color.ink'))
           Text(formatHours(this.selectedMinutes / 60)).fontSize(24).fontColor($r('app.color.ink'))
           if (this.selectedLoading) {
             Text('正在整理科目记录…').fontSize(14).fontColor($r('app.color.muted'))
+          } else if (this.selectedError) {
+            this.selectedErrorState()
           } else if (this.selectedSubjects.length === 0) {
             Text('当天暂无学习记录').fontSize(14).fontColor($r('app.color.muted'))
           }
@@ -640,6 +709,8 @@ struct Report {
         Column({ space: 20 }) {
           if (this.loading) {
             Text('正在整理学习记录…').fontSize(16).fontColor($r('app.color.muted'))
+          } else if (this.loadError) {
+            this.reportErrorState()
           } else if (this.mode === ReportMode.Month) {
             this.wideMonthCalendar()
             if (this.selectedDay.length > 0) {
@@ -647,6 +718,8 @@ struct Report {
               Text(formatHours(this.selectedMinutes / 60)).fontSize(24).fontColor($r('app.color.ink'))
               if (this.selectedLoading) {
                 Text('正在整理科目记录…').fontSize(14).fontColor($r('app.color.muted'))
+              } else if (this.selectedError) {
+                this.selectedErrorState()
               } else { this.tallSubjects({ items: this.selectedSubjects }) }
             }
           } else if (this.mode === ReportMode.Week) {
@@ -658,8 +731,10 @@ struct Report {
             else { this.tallDayChart() }
           }
         }.width('100%').constraintSize({ minHeight: 460 }).padding(28).backgroundColor($r('app.color.card')).borderRadius(28)
-        this.tallSubjects({ items: this.mode === ReportMode.Day ? this.todaySubjects :
-          (this.mode === ReportMode.Week ? this.weekSubjects : this.monthSubjects) })
+        if (!this.loading && !this.loadError) {
+          this.tallSubjects({ items: this.mode === ReportMode.Day ? this.todaySubjects :
+            (this.mode === ReportMode.Week ? this.weekSubjects : this.monthSubjects) })
+        }
       }.width('100%').padding({ top: 64, left: 56, right: 56, bottom: 56 })
     }.width('100%').height('100%').scrollBar(BarState.Off).align(Alignment.Top)
       .backgroundColor($r('app.color.paper'))
@@ -677,7 +752,7 @@ struct Report {
         Row() {
           Column({ space: 20 }) {
             Row({ space: 8 }) {
-              Button('←', { type: ButtonType.Normal }).width(44).height(44).fontSize(26)
+              Button('←', { type: ButtonType.Normal }).width(48).height(48).fontSize(26)
                 .backgroundColor(Color.Transparent).fontColor($r('app.color.ink'))
                 .accessibilityText('返回').onClick(() => { router.back(); })
               Text('学习报告').fontSize(26).fontWeight(FontWeight.Bold).fontColor($r('app.color.ink'))
@@ -689,6 +764,8 @@ struct Report {
             }.width('100%').padding(4).backgroundColor($r('app.color.card_soft')).borderRadius(16)
             if (this.loading) {
               Text('正在整理学习记录…').fontSize(14).fontColor($r('app.color.muted')).padding(32)
+            } else if (this.loadError) {
+              this.reportErrorState()
             } else {
               if (this.mode === ReportMode.Month) {
                 this.monthReport()
@@ -719,7 +796,8 @@ struct Report {
                 .width('100%').padding(20).backgroundColor($r('app.color.card')).borderRadius(20)
             }
           }.constraintSize({ maxWidth: CONTENT_MAX_WIDTH }).width('100%').alignItems(HorizontalAlign.Start)
-            .padding({ top: 48, left: 24, right: 24, bottom: 36 })
+            .padding({ top: 48, left: this.mode === ReportMode.Month ? 12 : 24,
+              right: this.mode === ReportMode.Month ? 12 : 24, bottom: 36 })
 
         }.width('100%').constraintSize({ minHeight: '100%' }).alignItems(VerticalAlign.Top).justifyContent(FlexAlign.Center)
       }.width('100%').height('100%').scrollBar(BarState.Off).align(Alignment.Top)

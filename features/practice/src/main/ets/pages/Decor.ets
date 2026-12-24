@@ -95,7 +95,7 @@ struct Decor {
         Text(item.name).fontSize(14)
           .fontColor(this.available(item) ? $r('app.color.ink') : $r('app.color.muted'))
         if (!this.available(item)) {
-          Text(`${tailName(item.unlockTails)}解锁`).fontSize(11).fontColor($r('app.color.muted'))
+          Text(`${tailName(item.unlockTails)}解锁`).fontSize(12).fontColor($r('app.color.muted'))
         }
       }.alignItems(HorizontalAlign.Start)
     }.constraintSize({ minHeight: 48 }).padding(12).borderRadius(14)
@@ -131,7 +131,7 @@ struct Decor {
       Text(p.item.name).fontSize(14).fontWeight(FontWeight.Medium).fontColor($r('app.color.ink'))
       Text(!this.available(p.item) ? `${tailName(p.item.unlockTails)}解锁` :
         (this.selected(p.storageKey) === p.item.key ? '使用中' : ''))
-        .fontSize(11).fontColor($r('app.color.muted'))
+        .fontSize(12).fontColor($r('app.color.muted'))
     }.width(112).height(116).justifyContent(FlexAlign.Center).borderRadius(22)
       .backgroundColor(this.selected(p.storageKey) === p.item.key ? $r('app.color.paper') : $r('app.color.card'))
       .border({ width: this.selected(p.storageKey) === p.item.key ? 2 : 1,
@@ -209,7 +209,7 @@ struct Decor {
       Text(p.item.name).fontSize(14).fontWeight(FontWeight.Medium).fontColor($r('app.color.ink'))
       Text(!this.available(p.item) ? `${tailName(p.item.unlockTails)}解锁` :
       (this.selected(p.storageKey) === p.item.key ? '使用中' : ''))
-        .fontSize(11).fontColor($r('app.color.muted'))
+        .fontSize(12).fontColor($r('app.color.muted'))
     }.width('100%').height(116).justifyContent(FlexAlign.Center).borderRadius(22)
       .backgroundColor(this.selected(p.storageKey) === p.item.key ? $r('app.color.paper') : $r('app.color.card'))
       .border({ width: this.selected(p.storageKey) === p.item.key ? 2 : 1,
@@ -264,7 +264,7 @@ struct Decor {
         Row() {
           Column({ space: 20 }) {
             Row({ space: 8 }) {
-              Button('←', { type: ButtonType.Normal }).width(44).height(44).fontSize(26)
+              Button('←', { type: ButtonType.Normal }).width(48).height(48).fontSize(26)
                 .backgroundColor(Color.Transparent).fontColor($r('app.color.ink'))
                 .accessibilityText('返回').onClick((): void => { router.back(); })
               Text('书斋装扮').fontSize(26).fontWeight(FontWeight.Bold).fontColor($r('app.color.ink'))

@@ -170,7 +170,7 @@ struct Shop {
       }
       Text(item.name).fontSize(13).fontWeight(FontWeight.Medium).fontColor($r('app.color.ink'))
         .maxLines(1).textOverflow({ overflow: TextOverflow.Ellipsis })
-      Text(this.tag(item)).fontSize(11).fontColor(this.tagColor(item)).maxLines(1)
+      Text(this.tag(item)).fontSize(12).fontColor(this.tagColor(item)).maxLines(1)
     }.width('100%').height(104).padding({ top: 4, bottom: 4, left: 2, right: 2 })
     .backgroundColor($r('app.color.card')).borderRadius(16)
     .border({ width: this.pickedKey() === item.key ? 2 : 0, color: $r('app.color.ink') })

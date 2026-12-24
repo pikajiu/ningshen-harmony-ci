@@ -314,12 +314,12 @@ export struct MeView {
           .onClick(() => { this.pickReminderTime(); })
       } else {
         Row({ space: 16 }) {
-          Button('−').width(44).height(44).fontColor($r('app.color.ink'))
+          Button('−').width(48).height(48).fontColor($r('app.color.ink'))
             .backgroundColor($r('app.color.card_soft')).enabled(this.dailyDraft > 0.5)
             .accessibilityText('减少半小时').clickEffect({ level: ClickEffectLevel.LIGHT })
             .onClick(() => { this.dailyDraft = Math.max(0.5, this.dailyDraft - 0.5); })
           Text(`${this.dailyDraft} 小时`).fontColor($r('app.color.ink')).fontSize(18)
-          Button('+').width(44).height(44).fontColor($r('app.color.ink'))
+          Button('+').width(48).height(48).fontColor($r('app.color.ink'))
             .backgroundColor($r('app.color.card_soft')).enabled(this.dailyDraft < 12)
             .accessibilityText('增加半小时').clickEffect({ level: ClickEffectLevel.LIGHT })
             .onClick(() => { this.dailyDraft = Math.min(12, this.dailyDraft + 0.5); })

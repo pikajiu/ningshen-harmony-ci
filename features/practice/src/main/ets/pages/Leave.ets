@@ -169,20 +169,22 @@ struct Leave {
               }.width('100%').padding(4).backgroundColor($r('app.color.card_soft')).borderRadius(16)
               Row({ space: 20 }) {
                 Text('请假天数').fontSize(15).fontColor($r('app.color.ink')).layoutWeight(1)
-                Button('−', { type: ButtonType.Normal }).width(44).height(44).borderRadius(12)
+                Button('−', { type: ButtonType.Normal }).width(48).height(48).borderRadius(12)
                   .backgroundColor($r('app.color.card_soft')).fontColor($r('app.color.ink')).fontSize(22)
                   .accessibilityText('减少一天假期').stateEffect(false)
                   .opacity(this.count > 1 && !this.busy ? 1 : 0.4)
+                  .enabled(this.count > 1 && !this.busy)
                   .onClick((): void => {
                   if (this.busy || this.count <= 1) { return; }
                   this.count = Math.max(1, this.count - 1);
                 })
                 Text(`${this.count}`).fontSize(20).fontColor($r('app.color.ink'))
                   .accessibilityText(`${this.count} 天`)
-                Button('+', { type: ButtonType.Normal }).width(44).height(44).borderRadius(12)
+                Button('+', { type: ButtonType.Normal }).width(48).height(48).borderRadius(12)
                   .backgroundColor($r('app.color.card_soft')).fontColor($r('app.color.ink')).fontSize(22)
                   .accessibilityText('增加一天假期').stateEffect(false)
                   .opacity(this.count < this.balance && !this.busy ? 1 : 0.4)
+                  .enabled(this.count < this.balance && !this.busy)
                   .onClick((): void => {
                   if (this.busy || this.count >= this.balance) { return; }
                   this.count = Math.min(this.balance, this.count + 1);
@@ -195,9 +197,12 @@ struct Leave {
                     .backgroundColor($r('app.color.card_soft')).borderRadius(12).margin(4)
                 }, (day: string): string => day)
               }.width('100%')
-              Button(`请 ${this.count} 天假`, { type: ButtonType.Capsule })
+              Button(this.busy ? '正在提交…' : `请 ${this.count} 天假`, { type: ButtonType.Capsule })
                 .width('100%').height(56).backgroundColor($r('app.color.ink')).fontColor($r('app.color.on_ink'))
                 .stateEffect(false).opacity(this.balance > 0 && !this.busy ? 1 : 0.4)
+                .accessibilityText(this.busy ? '正在提交请假' :
+                  (this.balance > 0 ? `请 ${this.count} 天假` : '没有可用假期'))
+                .enabled(this.balance > 0 && !this.busy)
                 .onClick((): void => {
                 this.request().catch((e: Object): void => {
                   this.log(e);
@@ -217,7 +222,7 @@ struct Leave {
                   Row({ space: 12 }) {
                     Text(this.rowLabel(day)).fontSize(15).fontColor($r('app.color.ink')).layoutWeight(1)
                     if (day > this.today) {
-                      Button('取消', { type: ButtonType.Normal }).height(44)
+                      Button('取消', { type: ButtonType.Normal }).height(48)
                         .backgroundColor($r('app.color.card')).fontColor($r('app.color.cinnabar_text'))
                         .accessibilityText(`取消 ${this.dateLabel(day)} 的假期`).enabled(!this.busy)
                         .onClick((): void => {
@@ -265,20 +270,22 @@ struct Leave {
               }.width('100%').padding(4).backgroundColor($r('app.color.card_soft')).borderRadius(16)
               Row({ space: 20 }) {
                 Text('请假天数').fontSize(15).fontColor($r('app.color.ink')).layoutWeight(1)
-                Button('−', { type: ButtonType.Normal }).width(44).height(44).borderRadius(12)
+                Button('−', { type: ButtonType.Normal }).width(48).height(48).borderRadius(12)
                   .backgroundColor($r('app.color.card_soft')).fontColor($r('app.color.ink')).fontSize(22)
                   .accessibilityText('减少一天假期').stateEffect(false)
                   .opacity(this.count > 1 && !this.busy ? 1 : 0.4)
+                  .enabled(this.count > 1 && !this.busy)
                   .onClick((): void => {
                   if (this.busy || this.count <= 1) { return; }
                   this.count = Math.max(1, this.count - 1);
                 })
                 Text(`${this.count}`).fontSize(20).fontColor($r('app.color.ink'))
                   .accessibilityText(`${this.count} 天`)
-                Button('+', { type: ButtonType.Normal }).width(44).height(44).borderRadius(12)
+                Button('+', { type: ButtonType.Normal }).width(48).height(48).borderRadius(12)
                   .backgroundColor($r('app.color.card_soft')).fontColor($r('app.color.ink')).fontSize(22)
                   .accessibilityText('增加一天假期').stateEffect(false)
                   .opacity(this.count < this.balance && !this.busy ? 1 : 0.4)
+                  .enabled(this.count < this.balance && !this.busy)
                   .onClick((): void => {
                   if (this.busy || this.count >= this.balance) { return; }
                   this.count = Math.min(this.balance, this.count + 1);
@@ -291,9 +298,12 @@ struct Leave {
                     .backgroundColor($r('app.color.card_soft')).borderRadius(12).margin(4)
                 }, (day: string): string => day)
               }.width('100%')
-              Button(`请 ${this.count} 天假`, { type: ButtonType.Capsule })
+              Button(this.busy ? '正在提交…' : `请 ${this.count} 天假`, { type: ButtonType.Capsule })
                 .width('100%').height(56).backgroundColor($r('app.color.ink')).fontColor($r('app.color.on_ink'))
                 .stateEffect(false).opacity(this.balance > 0 && !this.busy ? 1 : 0.4)
+                .accessibilityText(this.busy ? '正在提交请假' :
+                  (this.balance > 0 ? `请 ${this.count} 天假` : '没有可用假期'))
+                .enabled(this.balance > 0 && !this.busy)
                 .onClick((): void => {
                 this.request().catch((e: Object): void => {
                   this.log(e);
@@ -313,7 +323,7 @@ struct Leave {
                   Row({ space: 12 }) {
                     Text(this.rowLabel(day)).fontSize(15).fontColor($r('app.color.ink')).layoutWeight(1)
                     if (day > this.today) {
-                      Button('取消', { type: ButtonType.Normal }).height(44)
+                      Button('取消', { type: ButtonType.Normal }).height(48)
                         .backgroundColor($r('app.color.card')).fontColor($r('app.color.cinnabar_text'))
                         .accessibilityText(`取消 ${this.dateLabel(day)} 的假期`).enabled(!this.busy)
                         .onClick((): void => {
@@ -347,7 +357,7 @@ struct Leave {
         Row() {
           Column({ space: 20 }) {
             Row({ space: 8 }) {
-              Button('←', { type: ButtonType.Normal }).width(44).height(44).fontSize(26)
+              Button('←', { type: ButtonType.Normal }).width(48).height(48).fontSize(26)
                 .backgroundColor($r('app.color.paper')).fontColor($r('app.color.ink'))
                 .accessibilityText('返回').onClick(() => {
                 router.back();
@@ -370,28 +380,33 @@ struct Leave {
               }.width('100%').padding(4).backgroundColor($r('app.color.card_soft')).borderRadius(16)
               Row({ space: 20 }) {
                 Text('请假天数').fontSize(15).fontColor($r('app.color.ink')).layoutWeight(1)
-                Button('−', { type: ButtonType.Normal }).width(44).height(44).borderRadius(12)
+                Button('−', { type: ButtonType.Normal }).width(48).height(48).borderRadius(12)
                   .backgroundColor($r('app.color.card_soft')).fontColor($r('app.color.ink')).fontSize(22)
                   .accessibilityText('减少一天假期').stateEffect(false)
                   .opacity(this.count > 1 && !this.busy ? 1 : 0.4)
+                  .enabled(this.count > 1 && !this.busy)
                   .onClick(() => {
                   if (this.busy || this.count <= 1) { return; }
                   this.count = Math.max(1, this.count - 1);
                 })
                 Text(`${this.count}`).fontSize(20).fontColor($r('app.color.ink'))
                   .accessibilityText(`${this.count} 天`)
-                Button('+', { type: ButtonType.Normal }).width(44).height(44).borderRadius(12)
+                Button('+', { type: ButtonType.Normal }).width(48).height(48).borderRadius(12)
                   .backgroundColor($r('app.color.card_soft')).fontColor($r('app.color.ink')).fontSize(22)
                   .accessibilityText('增加一天假期').stateEffect(false)
                   .opacity(this.count < this.balance && !this.busy ? 1 : 0.4)
+                  .enabled(this.count < this.balance && !this.busy)
                   .onClick(() => {
                   if (this.busy || this.count >= this.balance) { return; }
                   this.count = Math.min(this.balance, this.count + 1);
                 })
               }.width('100%')
-              Button(`请 ${this.count} 天假`, { type: ButtonType.Capsule })
+              Button(this.busy ? '正在提交…' : `请 ${this.count} 天假`, { type: ButtonType.Capsule })
                 .width('100%').height(56).backgroundColor($r('app.color.ink')).fontColor($r('app.color.on_ink'))
                 .stateEffect(false).opacity(this.balance > 0 && !this.busy ? 1 : 0.4)
+                .accessibilityText(this.busy ? '正在提交请假' :
+                  (this.balance > 0 ? `请 ${this.count} 天假` : '没有可用假期'))
+                .enabled(this.balance > 0 && !this.busy)
                 .onClick(() => {
                 this.request().catch((e: Object): void => {
                   this.log(e);
@@ -409,7 +424,7 @@ struct Leave {
                   Row({ space: 12 }) {
                     Text(this.rowLabel(day)).fontSize(15).fontColor($r('app.color.ink')).layoutWeight(1)
                     if (day > this.today) {
-                      Button('取消', { type: ButtonType.Normal }).height(44)
+                      Button('取消', { type: ButtonType.Normal }).height(48)
                         .backgroundColor($r('app.color.card')).fontColor($r('app.color.cinnabar_text'))
                         .accessibilityText(`取消 ${this.dateLabel(day)} 的假期`).enabled(!this.busy)
                         .onClick(() => {

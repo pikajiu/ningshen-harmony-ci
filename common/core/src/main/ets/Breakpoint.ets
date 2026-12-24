@@ -30,10 +30,11 @@ export function watchBreakpoint(win: window.Window, ctx: common.UIAbilityContext
   if (!AppStorage.has(TALL_LAYOUT_KEY)) {
     AppStorage.setOrCreate<boolean>(TALL_LAYOUT_KEY, false);
   }
-  const update: () => void = (): void => {
+  const update: (densityOverride?: number) => void = (densityOverride?: number): void => {
     try {
-      // 窗口宽度和显示密度每次重新读取，兼容旋转及分屏。
-      const density: number = display.getDefaultDisplaySync().densityPixels;
+      // 窗口尺寸变化时读取当前密度；显示大小变化时使用系统回调提供的新密度。
+      const density: number = densityOverride !== undefined && densityOverride > 0 ?
+        densityOverride : display.getDefaultDisplaySync().densityPixels;
       if (density > 0) {
         const rect: window.Rect = win.getWindowProperties().windowRect;
         const widthVp: number = rect.width / density;
@@ -54,5 +55,13 @@ export function watchBreakpoint(win: window.Window, ctx: common.UIAbilityContext
     });
   } catch (e) {
     hilog.error(0x0000, 'Breakpoint', '监听窗口尺寸失败：%{public}s', String(e));
+  }
+  try {
+    // 系统显示缩放会改变 px 到 vp 的换算，即使窗口 px 尺寸不变也可能跨越断点。
+    win.on('systemDensityChange', (density: number): void => {
+      update(density);
+    });
+  } catch (e) {
+    hilog.error(0x0000, 'Breakpoint', '监听系统显示大小失败：%{public}s', String(e));
   }
 }

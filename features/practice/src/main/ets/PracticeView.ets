@@ -30,6 +30,7 @@ export struct PracticeView {
   @State leaveAvailable: number = 0;
   @State averageDailyHours: number = 0;
   @State currentDay: string = todayKey(new Date());
+  private navigationPending: boolean = false;
   private refreshVersion: number = 0;
   private nodes: number[] = [1, 2, 3, 4, 5, 6, 7, 8, 9];
   private numerals: string[] = ['', '一', '二', '三', '四', '五', '六', '七', '八', '九'];
@@ -74,6 +75,16 @@ export struct PracticeView {
 
   private tails(): number {
     return tailsAt(this.practiceHours, tailThresholds(this.goalTotalHours));
+  }
+
+  private openRoute(name: string): void {
+    if (this.navigationPending) { return; }
+    this.navigationPending = true;
+    router.pushNamedRoute({ name: name }).catch((e: Object): void => {
+      this.navigationPending = false;
+      hilog.error(0x0000, 'PracticeView', '打开页面失败：%{public}s', String(e));
+      promptAction.showToast({ message: '页面打开失败，请重试' });
+    });
   }
 
   private daysLeft(): number {
@@ -151,13 +162,13 @@ export struct PracticeView {
     .clickEffect({ level: ClickEffectLevel.LIGHT })
     .onClick(() => {
       if (p.title === '学习报告') {
-        router.pushNamedRoute({ name: Routes.REPORT });
+        this.openRoute(Routes.REPORT);
       } else if (p.title === '狐谱') {
-        router.pushNamedRoute({ name: Routes.FOX_BOOK });
+        this.openRoute(Routes.FOX_BOOK);
       } else if (p.title === '假期') {
-        router.pushNamedRoute({ name: Routes.LEAVE });
+        this.openRoute(Routes.LEAVE);
       } else if (p.title === '书斋商店') {
-        router.pushNamedRoute({ name: Routes.SHOP });
+        this.openRoute(Routes.SHOP);
       } else {
         promptAction.showToast({ message: `${p.title}：开发中` });
       }
@@ -178,10 +189,10 @@ export struct PracticeView {
       .backgroundColor($r('app.color.card')).borderRadius(24)
       .accessibilityText(`${p.title}，${p.subtitle}`)
       .onClick((): void => {
-        if (p.title === '学习报告') { router.pushNamedRoute({ name: Routes.REPORT }); }
-        else if (p.title === '假期') { router.pushNamedRoute({ name: Routes.LEAVE }); }
-        else if (p.title === '书斋商店') { router.pushNamedRoute({ name: Routes.SHOP }); }
-        else { router.pushNamedRoute({ name: Routes.FOX_BOOK }); }
+        if (p.title === '学习报告') { this.openRoute(Routes.REPORT); }
+        else if (p.title === '假期') { this.openRoute(Routes.LEAVE); }
+        else if (p.title === '书斋商店') { this.openRoute(Routes.SHOP); }
+        else { this.openRoute(Routes.FOX_BOOK); }
       })
   }
 
@@ -238,7 +249,9 @@ export struct PracticeView {
       }.width('38%').constraintSize({ maxWidth: 452 }).height('100%')
     }.width('100%').height('100%').padding({ top: 40, bottom: 40, left: 48, right: 48 })
       .backgroundColor($r('app.color.paper'))
-      .onVisibleAreaChange([0], (visible: boolean): void => { if (visible) { this.refreshStudyProgress(); } })
+      .onVisibleAreaChange([0], (visible: boolean): void => {
+        if (visible) { this.navigationPending = false; this.refreshStudyProgress(); }
+      })
   }
 
   @Builder
@@ -256,10 +269,10 @@ export struct PracticeView {
       .backgroundColor($r('app.color.card')).borderRadius(24)
       .accessibilityText(`${p.title}，${p.subtitle}`)
       .onClick((): void => {
-      if (p.title === '学习报告') { router.pushNamedRoute({ name: Routes.REPORT }); }
-      else if (p.title === '假期') { router.pushNamedRoute({ name: Routes.LEAVE }); }
-      else if (p.title === '书斋商店') { router.pushNamedRoute({ name: Routes.SHOP }); }
-      else { router.pushNamedRoute({ name: Routes.FOX_BOOK }); }
+      if (p.title === '学习报告') { this.openRoute(Routes.REPORT); }
+      else if (p.title === '假期') { this.openRoute(Routes.LEAVE); }
+      else if (p.title === '书斋商店') { this.openRoute(Routes.SHOP); }
+      else { this.openRoute(Routes.FOX_BOOK); }
     })
   }
 
@@ -318,7 +331,9 @@ export struct PracticeView {
 
       }.width('100%').padding({ top: 44, left: 48, right: 48, bottom: 48 })
     }.width('100%').height('100%').scrollBar(BarState.Off).align(Alignment.Top)
-      .onVisibleAreaChange([0], (visible: boolean): void => { if (visible) { this.refreshStudyProgress(); } })
+      .onVisibleAreaChange([0], (visible: boolean): void => {
+        if (visible) { this.navigationPending = false; this.refreshStudyProgress(); }
+      })
       .backgroundColor($r('app.color.paper'))
       .expandSafeArea([SafeAreaType.SYSTEM], [SafeAreaEdge.TOP, SafeAreaEdge.BOTTOM])
   }
@@ -389,7 +404,7 @@ export struct PracticeView {
       }.width('100%').constraintSize({ minHeight: '100%' }).alignItems(VerticalAlign.Top).justifyContent(FlexAlign.Center)
     }.width('100%').height('100%').scrollBar(BarState.Off).backgroundColor($r('app.color.paper'))
       .onVisibleAreaChange([0], (visible: boolean): void => {
-      if (visible) { this.refreshStudyProgress(); }
+      if (visible) { this.navigationPending = false; this.refreshStudyProgress(); }
     })
     }
   }

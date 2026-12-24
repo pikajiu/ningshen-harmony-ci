@@ -257,7 +257,20 @@ struct Focus {
   }
 
   onBackPress(): boolean {
-    this.requestEnd();
+    if (this.showEnd) {
+      this.showEnd = false;
+      this.wake();
+      return true;
+    }
+    if (this.showAway) {
+      this.showAway = false;
+      this.wake();
+      return true;
+    }
+    if (!this.ending) {
+      this.wake();
+      this.showEnd = true;
+    }
     return true;
   }
 
@@ -313,7 +326,7 @@ struct Focus {
   }
 
   private step(): void {
-    if (!this.alive || !this.visible || this.ending) {
+    if (!this.alive || !this.visible || this.ending || this.showEnd) {
       return;
     }
     if (this.countdown > 0) {
@@ -559,7 +572,7 @@ struct Focus {
           .fontColor($r('app.color.paper')).clickEffect({ level: ClickEffectLevel.LIGHT })
           .onClick(() => { this.showAway = false; })
         Button(this.awayTurned ? '我一直在看，是误报' : '我一直在，是误报', { type: ButtonType.Capsule })
-          .height(44).backgroundColor(Color.Transparent).fontColor($r('app.color.ink'))
+          .height(48).backgroundColor(Color.Transparent).fontColor($r('app.color.ink'))
           .clickEffect({ level: ClickEffectLevel.LIGHT })
           .onClick(() => {
             this.session.markFalseAlarm();
@@ -580,16 +593,23 @@ struct Focus {
     Stack() {
       Column().width('100%').height('100%').backgroundColor('rgba(6,4,3,0.64)')
       Column({ space: 18 }) {
-        Text('现在就结束吗？').fontSize(24).fontColor($r('app.color.ink'))
-        Text('不满 5 分钟的专注\n不会计入修为')
+        Text(this.session.effectiveSeconds >= 300 ? '结束本次专注？' : '现在就结束吗？')
+          .fontSize(24).fontColor($r('app.color.ink'))
+        Text(this.session.effectiveSeconds >= 300 ? '这段专注会计入修为' : '不满 5 分钟的专注\n不会计入修为')
           .fontSize(16).fontColor($r('app.color.muted')).textAlign(TextAlign.Center)
         Button('再坚持一下', { type: ButtonType.Capsule })
           .width('100%').height(48).backgroundColor($r('app.color.ink'))
           .fontColor($r('app.color.paper')).clickEffect({ level: ClickEffectLevel.LIGHT })
           .onClick(() => { this.showEnd = false; this.wake(); })
-        Button('结束本次', { type: ButtonType.Capsule })
-          .height(44).backgroundColor(Color.Transparent).fontColor($r('app.color.ink'))
-          .clickEffect({ level: ClickEffectLevel.LIGHT }).onClick(() => this.discard())
+        Button(this.session.effectiveSeconds >= 300 ? '结束并结算' : '结束本次', { type: ButtonType.Capsule })
+          .height(48).backgroundColor(Color.Transparent).fontColor($r('app.color.ink'))
+          .clickEffect({ level: ClickEffectLevel.LIGHT }).onClick(() => {
+            if (this.session.effectiveSeconds >= 300) {
+              this.finish();
+            } else {
+              this.discard();
+            }
+          })
       }.padding(24).width('86%').constraintSize({ maxWidth: this.wide ? DIALOG_MAX_WIDTH : (this.breakpoint === BREAKPOINT_SM ? '100%' : DIALOG_MAX_WIDTH) }).borderRadius(24).backgroundColor($r('app.color.paper'))
     }.width('100%').height('100%')
   }
@@ -615,7 +635,7 @@ struct Focus {
           Blank()
           Button({ type: ButtonType.Capsule }) {
             Text(this.cameraEnabled ? '摄像头：开' : '摄像头：关').fontSize(14).fontColor($r('app.color.night_text'))
-          }.height(44).padding({ left: 16, right: 16 }).backgroundColor($r('app.color.night_card'))
+          }.height(48).padding({ left: 16, right: 16 }).backgroundColor($r('app.color.night_card'))
             .border({ width: 1, color: $r('app.color.night_line') })
             .accessibilityText(`摄像头在座陪伴，当前${this.cameraEnabled ? '开启' : '关闭'}，点击切换`)
             .clickEffect({ level: ClickEffectLevel.LIGHT }).onClick((): void => { this.toggleCameraCompanion(); })
@@ -625,7 +645,7 @@ struct Focus {
                 color: $r('app.color.night_text') })
               Text(this.noiseLabel()).fontSize(14).fontColor($r('app.color.night_text'))
             }
-          }.height(44).padding({ left: 18, right: 18 }).backgroundColor($r('app.color.night_card'))
+          }.height(48).padding({ left: 18, right: 18 }).backgroundColor($r('app.color.night_card'))
             .border({ width: 1, color: $r('app.color.night_line') })
             .accessibilityText(`白噪音：${this.noiseLabel()}，点击切换`)
             .clickEffect({ level: ClickEffectLevel.LIGHT }).onClick((): void => { this.cycleNoise(); })
@@ -636,7 +656,7 @@ struct Focus {
                   Text(this.cameraGranted ? '阿凝暂时看不清，这次先只计时，不统计走神' : '摄像头没开，这次只计时，不统计走神')
                     .fontSize(13).fontColor($r('app.color.night_muted')).layoutWeight(1)
                   if (!this.cameraGranted) {
-                    Button('去开启').height(44).backgroundColor(Color.Transparent)
+                    Button('去开启').height(48).backgroundColor(Color.Transparent)
                       .fontColor($r('app.color.night_text')).clickEffect({ level: ClickEffectLevel.LIGHT })
                       .onClick((): void => { this.openAppSettings(); })
                   }
@@ -646,7 +666,7 @@ struct Focus {
                 Row({ space: 8 }) {
                   Text(this.placementHint)
                     .fontSize(13).fontColor($r('app.color.night_muted')).layoutWeight(1)
-                  Button('知道了').height(44).backgroundColor($r('app.color.night_card'))
+                  Button('知道了').height(48).backgroundColor($r('app.color.night_card'))
                     .fontColor($r('app.color.night_text')).clickEffect({ level: ClickEffectLevel.LIGHT })
                     .onClick((): void => { this.placementHint = ''; })
                 }.width('100%').padding({ left: 12, right: 4 }).margin({ top: 12 })
@@ -724,7 +744,7 @@ struct Focus {
           Blank()
           Button({ type: ButtonType.Capsule }) {
             Text(this.cameraEnabled ? '摄像头：开' : '摄像头：关').fontSize(14).fontColor($r('app.color.night_text'))
-          }.height(44).padding({ left: 16, right: 16 }).backgroundColor($r('app.color.night_card'))
+          }.height(48).padding({ left: 16, right: 16 }).backgroundColor($r('app.color.night_card'))
             .border({ width: 1, color: $r('app.color.night_line') })
             .accessibilityText(`摄像头在座陪伴，当前${this.cameraEnabled ? '开启' : '关闭'}，点击切换`)
             .clickEffect({ level: ClickEffectLevel.LIGHT }).onClick((): void => { this.toggleCameraCompanion(); })
@@ -734,7 +754,7 @@ struct Focus {
                 color: $r('app.color.night_text') })
               Text(this.noiseLabel()).fontSize(14).fontColor($r('app.color.night_text'))
             }
-          }.height(44).padding({ left: 18, right: 18 }).backgroundColor($r('app.color.night_card'))
+          }.height(48).padding({ left: 18, right: 18 }).backgroundColor($r('app.color.night_card'))
             .border({ width: 1, color: $r('app.color.night_line') })
             .accessibilityText(`白噪音：${this.noiseLabel()}，点击切换`)
             .clickEffect({ level: ClickEffectLevel.LIGHT }).onClick((): void => { this.cycleNoise(); })
@@ -745,7 +765,7 @@ struct Focus {
                   Text(this.cameraGranted ? '阿凝暂时看不清，这次先只计时，不统计走神' : '摄像头没开，这次只计时，不统计走神')
                     .fontSize(13).fontColor($r('app.color.night_muted')).layoutWeight(1)
                   if (!this.cameraGranted) {
-                    Button('去开启').height(44).backgroundColor($r('app.color.paper'))
+                    Button('去开启').height(48).backgroundColor($r('app.color.paper'))
                       .fontColor($r('app.color.night_text')).clickEffect({ level: ClickEffectLevel.LIGHT })
                       .onClick((): void => { this.openAppSettings(); })
                   }
@@ -755,7 +775,7 @@ struct Focus {
                 Row({ space: 8 }) {
                   Text(this.placementHint)
                     .fontSize(13).fontColor($r('app.color.night_muted')).layoutWeight(1)
-                  Button('知道了').height(44).backgroundColor($r('app.color.night_card'))
+                  Button('知道了').height(48).backgroundColor($r('app.color.night_card'))
                     .fontColor($r('app.color.night_text')).clickEffect({ level: ClickEffectLevel.LIGHT })
                     .onClick((): void => { this.placementHint = ''; })
                 }.width('100%').padding({ left: 12, right: 4 }).margin({ top: 12 })
@@ -838,13 +858,13 @@ struct Focus {
                   .fontSize(16).fontColor($r('app.color.night_text'))
                 Blank()
                 Button(this.cameraEnabled ? '陪学开' : '纯计时', { type: ButtonType.Capsule })
-                  .height(36).padding({ left: 12, right: 12 }).fontSize(12)
+                  .height(44).padding({ left: 12, right: 12 }).fontSize(12)
                   .backgroundColor($r('app.color.night_card')).fontColor($r('app.color.night_muted'))
                   .accessibilityText(`摄像头陪伴，当前${this.cameraEnabled ? '开启' : '关闭'}，点击切换`)
                   .clickEffect({ level: ClickEffectLevel.LIGHT })
                   .onClick((): void => { this.toggleCameraCompanion(); })
                 Button('≈', { type: ButtonType.Circle })
-                  .width(44).height(44).fontSize(24).backgroundColor($r('app.color.night_card'))
+                  .width(48).height(48).fontSize(24).backgroundColor($r('app.color.night_card'))
                   .fontColor($r('app.color.night_text')).accessibilityText(`白噪音：${this.noiseLabel()}，点击切换`)
                   .clickEffect({ level: ClickEffectLevel.LIGHT })
                   .onClick(() => this.cycleNoise())
@@ -856,7 +876,7 @@ struct Focus {
                   Text(this.cameraGranted ? '阿凝暂时看不清，这次先只计时，不统计走神' : '摄像头没开，这次只计时，不统计走神')
                     .fontSize(13).fontColor($r('app.color.night_muted')).layoutWeight(1)
                   if (!this.cameraGranted) {
-                    Button('去开启').height(44).backgroundColor(Color.Transparent)
+                    Button('去开启').height(48).backgroundColor(Color.Transparent)
                       .fontColor($r('app.color.night_text')).clickEffect({ level: ClickEffectLevel.LIGHT })
                       .onClick((): void => { this.openAppSettings(); })
                   }
@@ -866,7 +886,7 @@ struct Focus {
                 Row({ space: 8 }) {
                   Text(this.placementHint)
                     .fontSize(13).fontColor($r('app.color.night_muted')).layoutWeight(1)
-                  Button('知道了').height(44).backgroundColor($r('app.color.night_card'))
+                  Button('知道了').height(48).backgroundColor($r('app.color.night_card'))
                     .fontColor($r('app.color.night_text')).clickEffect({ level: ClickEffectLevel.LIGHT })
                     .onClick((): void => { this.placementHint = ''; })
                 }.width('100%').padding({ left: 12, right: 4 }).margin({ top: 12 })

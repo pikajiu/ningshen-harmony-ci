@@ -36,7 +36,7 @@ struct FocusCard {
       Text(`${this.foxName} ${this.tails} 尾`).fontSize(13)
         .fontColor($r('app.color.ink')).maxLines(1).width('100%')
       Blank()
-      Text('点我开始专注').fontSize(11).fontColor($r('app.color.muted')).width('100%')
+      Text('点我开始专注').fontSize(12).fontColor($r('app.color.muted')).width('100%')
     }
     .width('100%').height('100%').padding(16)
     .backgroundColor($r('app.color.paper'))

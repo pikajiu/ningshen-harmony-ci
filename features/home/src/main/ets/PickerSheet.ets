@@ -88,6 +88,7 @@ export struct PickerSheet {
   private addSubject(): void {
     const name: string = this.newSubject.trim();
     if (name.length === 0) {
+      promptAction.showToast({ message: '请输入科目名称' });
       return;
     }
     if (this.subjects.indexOf(name) < 0) {
@@ -112,23 +113,30 @@ export struct PickerSheet {
             Text('学什么').fontSize(17).fontWeight(FontWeight.Bold).fontColor($r('app.color.ink'))
             Flex({ wrap: FlexWrap.Wrap }) {
               ForEach(this.subjects, (name: string) => {
-                Button(name).height(44).padding({ left: 20, right: 20 }).margin({ right: 8, bottom: 8 })
-                  .fontSize(15).fontColor(this.subject === name ? $r('app.color.on_ink') : $r('app.color.ink'))
-                  .backgroundColor(this.subject === name ? $r('app.color.ink') : $r('app.color.card'))
-                  .clickEffect({ level: ClickEffectLevel.LIGHT }).onClick(() => { this.subject = name; })
-                  .gesture(LongPressGesture().onAction((): void => { this.confirmDelete(name); }))
+                Row({ space: 2 }) {
+                  Button(name).height(44).padding({ left: 16, right: 12 })
+                    .fontSize(15).fontColor(this.subject === name ? $r('app.color.on_ink') : $r('app.color.ink'))
+                    .backgroundColor(this.subject === name ? $r('app.color.ink') : $r('app.color.card'))
+                    .accessibilityText(`${name}${this.subject === name ? '，已选中' : ''}`)
+                    .clickEffect({ level: ClickEffectLevel.LIGHT }).onClick(() => { this.subject = name; })
+                  Button('×', { type: ButtonType.Circle }).width(40).height(40).fontSize(18)
+                    .fontColor(this.subject === name ? $r('app.color.on_ink') : $r('app.color.muted'))
+                    .backgroundColor(this.subject === name ? $r('app.color.ink') : $r('app.color.card'))
+                    .accessibilityText(`删除科目：${name}`)
+                    .onClick((): void => { this.confirmDelete(name); })
+                }.height(44).padding({ left: 2, right: 2 }).margin({ right: 8, bottom: 8 })
               }, (name: string) => name)
-              Button('+ 新科目').height(44).padding({ left: 16, right: 16 })
+              Button('+ 新科目').height(48).padding({ left: 16, right: 16 })
                 .fontSize(15).fontColor($r('app.color.muted')).backgroundColor($r('app.color.card'))
                 .clickEffect({ level: ClickEffectLevel.LIGHT }).onClick(() => { this.addingSubject = true; })
             }.width('100%')
             if (this.addingSubject) {
               Row({ space: 8 }) {
-                TextInput({ placeholder: '输入新科目', text: this.newSubject }).layoutWeight(1).height(44)
+                TextInput({ placeholder: '输入新科目', text: this.newSubject }).layoutWeight(1).height(48)
                   .maxLength(12).fontColor($r('app.color.ink')).placeholderColor($r('app.color.muted'))
                   .backgroundColor($r('app.color.card')).onChange((value: string) => { this.newSubject = value; })
                   .onSubmit(() => this.addSubject())
-                Button('添加').height(44).fontColor($r('app.color.on_ink')).backgroundColor($r('app.color.ink'))
+                Button('添加').height(48).fontColor($r('app.color.on_ink')).backgroundColor($r('app.color.ink'))
                   .clickEffect({ level: ClickEffectLevel.LIGHT }).onClick(() => this.addSubject())
               }.width('100%')
             }
@@ -144,7 +152,7 @@ export struct PickerSheet {
                   }
                 }.layoutWeight(1).height(64).borderRadius(18)
                   .backgroundColor(this.pomodoroMinutes === minutes ? $r('app.color.ink') : $r('app.color.card'))
-                  .accessibilityText(`${minutes} 分钟`)
+                  .accessibilityText(`${minutes} 分钟${this.pomodoroMinutes === minutes ? '，已选中' : ''}`)
                   .clickEffect({ level: ClickEffectLevel.LIGHT }).onClick(() => { this.pomodoroMinutes = minutes; this.showCustomSlider = false; })
               }, (minutes: number) => minutes.toString())
             }.width('100%')
@@ -158,7 +166,7 @@ export struct PickerSheet {
                 }
               }.layoutWeight(1).height(64).borderRadius(18)
                 .backgroundColor(this.isCustom() ? $r('app.color.ink') : $r('app.color.card'))
-                .accessibilityText(`自定义，${this.customMinutes} 分钟`)
+                .accessibilityText(`自定义，${this.customMinutes} 分钟${this.isCustom() ? '，已选中' : ''}`)
                 .clickEffect({ level: ClickEffectLevel.LIGHT }).onClick((): void => {
                 this.showCustomSlider = true;
                 this.pomodoroMinutes = this.customMinutes;
@@ -172,7 +180,7 @@ export struct PickerSheet {
                 }
               }.layoutWeight(1).height(64).borderRadius(18)
                 .backgroundColor(this.pomodoroMinutes === 0 ? $r('app.color.ink') : $r('app.color.card'))
-                .accessibilityText('不限时，正计时')
+                .accessibilityText(this.pomodoroMinutes === 0 ? '不限时，正计时，已选中' : '不限时，正计时')
                 .clickEffect({ level: ClickEffectLevel.LIGHT }).onClick((): void => {
                 this.pomodoroMinutes = 0;
                 this.showCustomSlider = false;

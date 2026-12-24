@@ -108,7 +108,7 @@ struct FoxBook {
             });
           })
         Button('再想想', { type: ButtonType.Capsule })
-          .height(44).backgroundColor(Color.Transparent).fontColor($r('app.color.ink'))
+          .height(48).backgroundColor(Color.Transparent).fontColor($r('app.color.ink'))
           .clickEffect({ level: ClickEffectLevel.LIGHT }).onClick((): void => {
             this.showFinish = false;
             this.busy = false;
@@ -379,7 +379,7 @@ struct FoxBook {
         Row() {
           Column({ space: 20 }) {
             Row({ space: 8 }) {
-              Button('←', { type: ButtonType.Normal }).width(44).height(44).fontSize(26)
+              Button('←', { type: ButtonType.Normal }).width(48).height(48).fontSize(26)
                 .backgroundColor($r('app.color.paper')).fontColor($r('app.color.ink'))
                 .accessibilityText('返回').onClick((): void => { router.back(); })
               Text('狐谱').fontSize(26).fontWeight(FontWeight.Bold).fontColor($r('app.color.ink'))
