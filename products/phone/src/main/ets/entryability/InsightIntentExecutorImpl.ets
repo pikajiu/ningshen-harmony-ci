@@ -27,10 +27,16 @@ export default class InsightIntentExecutorImpl extends InsightIntentExecutor {
       hilog.info(0x0000, TAG, 'StartFocus intent executed');
       return new Promise<insightIntent.ExecuteResult>((resolve) => {
         pageLoader.loadContent('pages/Index', () => {
-          resolve({ code: 0, result: { status: 'started' } });
+          const payload: Record<string, Object> = {};
+          payload['status'] = 'started';
+          const okResult: insightIntent.ExecuteResult = { code: 0, result: payload };
+          resolve(okResult);
         });
       });
     }
-    return Promise.resolve({ code: 404, result: { message: 'Unsupported intent' } });
+    const errPayload: Record<string, Object> = {};
+    errPayload['message'] = 'Unsupported intent';
+    const errResult: insightIntent.ExecuteResult = { code: 404, result: errPayload };
+    return Promise.resolve<insightIntent.ExecuteResult>(errResult);
   }
 }
