@@ -1,0 +1,7 @@
+{
+  "module": {
+    "name": "companion",
+    "type": "har",
+    "deviceTypes": ["phone", "tablet"]
+  }
+}

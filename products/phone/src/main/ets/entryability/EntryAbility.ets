@@ -1,4 +1,5 @@
 import { watchBreakpoint, isTablet } from '@ns/core';
+import { parseCompanionDeepLink } from '@ns/data';
 import { AbilityConstant, Configuration, ConfigurationConstant, UIAbility, Want } from '@kit.AbilityKit';
 import { hilog } from '@kit.PerformanceAnalysisKit';
 import { window } from '@kit.ArkUI';
@@ -20,10 +21,23 @@ export default class EntryAbility extends UIAbility {
 
   private handleFocusWant(want: Want): void {
     const validSounds: string[] = ['off', 'rain', 'wind', 'stream', 'ocean', 'fire', 'brown'];
+    const uri: string = want.uri ?? '';
+
+    // 联网共修（案前同桌）深链与卡片入口
+    if (want.parameters?.['target'] === 'companion' ||
+      uri.startsWith('ningshen://companion') ||
+      uri.startsWith('https://ningshen.drcn.agconnect.link/companion')) {
+      const inviteCode: string = parseCompanionDeepLink(uri);
+      if (inviteCode.length === 6) {
+        AppStorage.setOrCreate<string>('pendingCompanionCode', inviteCode);
+      }
+      AppStorage.setOrCreate<boolean>('pendingCompanion', true);
+      return;
+    }
+
     let shouldFocus: boolean = want.parameters?.['target'] === 'focus';
 
     // 支持 App Linking (https://ningshen.drcn.agconnect.link/...) 与自定义深链 (ningshen://focus?minutes=25&sound=rain)
-    const uri: string = want.uri ?? '';
     if (uri.startsWith('ningshen://focus') || uri.startsWith('https://ningshen.drcn.agconnect.link')) {
       shouldFocus = true;
       const queryIdx: number = uri.indexOf('?');

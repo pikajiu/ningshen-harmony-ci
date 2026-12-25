@@ -15,6 +15,22 @@
       "updateDuration": 0,
       "defaultDimension": "2*2",
       "supportDimensions": ["2*2"]
+    },
+    {
+      "name": "companion_card",
+      "displayName": "$string:companion_card_name",
+      "description": "$string:companion_card_desc",
+      "src": "./ets/widget/pages/CompanionCard.ets",
+      "uiSyntax": "arkts",
+      "window": { "designWidth": 720, "autoDesignWidth": true },
+      "colorMode": "auto",
+      "isDynamic": true,
+      "isDefault": false,
+      "updateEnabled": true,
+      "scheduledUpdateTime": "00:01",
+      "updateDuration": 0,
+      "defaultDimension": "2*4",
+      "supportDimensions": ["2*4"]
     }
   ]
 }

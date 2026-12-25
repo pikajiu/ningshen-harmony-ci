@@ -52,8 +52,8 @@ def main() -> int:
             print(f"FAIL: unexpected bundleName: {app.get('bundleName')}", file=sys.stderr)
             return 1
         version_code = app.get("versionCode", 0)
-        if not isinstance(version_code, int) or version_code < 1006001:
-            print(f"FAIL: unexpected versionCode: {version_code} (expected >= 1006001)", file=sys.stderr)
+        if not isinstance(version_code, int) or version_code < 1007000:
+            print(f"FAIL: unexpected versionCode: {version_code} (expected >= 1007000)", file=sys.stderr)
             return 1
         if module.get("name") != "entry":
             print(f"FAIL: unexpected module name: {module.get('name')}", file=sys.stderr)
@@ -64,6 +64,7 @@ def main() -> int:
             "ohos.permission.CAMERA",
             "ohos.permission.KEEP_BACKGROUND_RUNNING",
             "ohos.permission.PUBLISH_AGENT_REMINDER",
+            "ohos.permission.INTERNET",
         }
         missing_perms = sorted(required_perms - perms)
         if missing_perms:

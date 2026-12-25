@@ -13,7 +13,9 @@ import '@ns/report/src/main/ets/pages/Report';
 import '@ns/settings/src/main/ets/pages/Policy';
 import '@ns/settings/src/main/ets/pages/Onboarding';
 import '@ns/shop/src/main/ets/pages/Shop';
-import { Stones, WidgetSync } from '@ns/data';
+import '@ns/companion/src/main/ets/pages/CompanionPage';
+import '@ns/companion/src/main/ets/pages/CompanionWeeklyPage';
+import { Stones, WidgetSync, CompanionStore } from '@ns/data';
 import { StudyStore } from '@ns/data';
 import { FoxArchive } from '@ns/data';
 import { applyStatusBar, Routes } from '@ns/core';
@@ -48,7 +50,19 @@ struct Index {
   }
 
   @StorageLink('pendingFocus') @Watch('consumePendingFocus') pendingFocus: boolean = false;
+  @StorageLink('pendingCompanion') @Watch('consumePendingCompanion') pendingCompanion: boolean = false;
   @State ready: boolean = false;
+
+  private consumePendingCompanion(): void {
+    if (!this.ready || !this.pendingCompanion ||
+      AppStorage.get<boolean>(StateKeys.ONBOARDED) !== true) { return; }
+    this.pendingCompanion = false;
+    const current: router.RouterState = router.getState();
+    if (current.name === 'Companion' || current.path === 'pages/CompanionPage') { return; }
+    router.pushNamedRoute({ name: Routes.COMPANION }).catch((e: Object): void => {
+      hilog.error(0x0000, 'Index', '打开案前同桌失败：%{public}s', String(e));
+    });
+  }
 
   private consumePendingFocus(): void {
     // 等待初始化和引导；热启动由 StorageLink 变化触发。
@@ -109,9 +123,11 @@ struct Index {
       await LeaveBook.checkIdleDecay(todayKey(new Date()));
       // 灵石上线时给每位用户一次开张礼（只发一次）
       Stones.grantWelcome();
+      CompanionStore.load(getContext(this));
       await WidgetSync.push(getContext(this));
       this.ready = true;
       this.consumePendingFocus();
+      this.consumePendingCompanion();
     }
     this.starting = false;
   }

@@ -14,6 +14,7 @@
     "@ns/practice": "file:../../features/practice",
     "@ns/report": "file:../../features/report",
     "@ns/settings": "file:../../features/settings",
-    "@ns/shop": "file:../../features/shop"
+    "@ns/shop": "file:../../features/shop",
+    "@ns/companion": "file:../../features/companion"
   }
 }

@@ -4,7 +4,7 @@ import { promptAction, router } from '@kit.ArkUI';
 import { AningFox } from '@ns/uikit';
 import { hilog } from '@kit.PerformanceAnalysisKit';
 import { todayKey, Routes, SoundPlayer } from '@ns/core';
-import { DayTotal, StudyStore } from '@ns/data';
+import { DayTotal, StudyStore, CompanionSync, partnerStateLabel } from '@ns/data';
 import { PickerSheet } from './PickerSheet';
 import { formatHours, hoursToNextTail, tailName, tailThresholds, tailsAt, MAX_TAILS, foxTouchLine, Haptics } from '@ns/core';
 
@@ -46,6 +46,11 @@ export struct HomeView {
   @StorageLink('subject') subject: string = '行测';
   @StorageLink('pomodoroMinutes') pomodoroMinutes: number = 25;
   @StorageLink('foxName') foxName: string = '阿凝';
+  @StorageProp('companionConsented') companionConsented: boolean = false;
+  @StorageProp('companionPaired') companionPaired: boolean = false;
+  @StorageProp('partnerNickname') partnerNickname: string = '';
+  @StorageProp('partnerState') partnerState: string = 'offline';
+  @StorageProp('partnerElapsed') partnerElapsed: number = 0;
   @State foxNoteIndex: number = -1;
   @State foxScale: number = 1;
   private examSegments: number[] = [0, 1, 2, 3, 4, 5, 6, 7, 8];
@@ -55,7 +60,40 @@ export struct HomeView {
     this.refreshExamPlan();
   }
 
+  private companionCapsuleText(): string {
+    if (!this.companionPaired) {
+      return '案前同桌 · 邀熟人共修';
+    }
+    const name: string = this.partnerNickname.length > 0 ? this.partnerNickname : '同桌';
+    return `${name} · ${partnerStateLabel(this.partnerState, this.partnerElapsed)}`;
+  }
+
+  @Builder
+  companionCapsule() {
+    Row({ space: 6 }) {
+      Text(this.companionCapsuleText())
+        .fontSize(12)
+        .fontColor($r('app.color.ink'))
+        .maxLines(1)
+      Text('›')
+        .fontSize(13)
+        .fontColor($r('app.color.muted'))
+    }
+      .height(34)
+      .padding({ left: 12, right: 10 })
+      .borderRadius(17)
+      .backgroundColor($r('app.color.card_soft'))
+      .clickEffect({ level: ClickEffectLevel.LIGHT })
+      .accessibilityText(this.companionCapsuleText())
+      .onClick((): void => {
+        this.openRoute(Routes.COMPANION);
+      })
+  }
+
   private refreshExamPlan(): void {
+    if (this.companionConsented) {
+      CompanionSync.refresh(getContext(this)).catch((): void => {});
+    }
     const end: Date = new Date();
     this.currentDay = todayKey(end);
     this.refreshWeek(end);
@@ -728,9 +766,13 @@ export struct HomeView {
       Scroll() {
         Row() {
           Column() {
-            Text(this.dateText())
-              .fontSize(14)
-              .fontColor($r('app.color.muted'))
+            Row() {
+              Text(this.dateText())
+                .fontSize(14)
+                .fontColor($r('app.color.muted'))
+              Blank()
+              this.companionCapsule()
+            }.width('100%').alignItems(VerticalAlign.Center)
 
             Text('今天')
               .fontSize(15)

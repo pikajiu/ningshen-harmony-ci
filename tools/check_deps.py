@@ -25,6 +25,7 @@ MODULES = {
   '@ns/report': 'features/report',
   '@ns/settings': 'features/settings',
   '@ns/shop': 'features/shop',
+  '@ns/companion': 'features/companion',
   'entry': 'products/phone',
 }
 ALLOWED = {

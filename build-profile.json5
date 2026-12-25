@@ -62,6 +62,10 @@
     {
       "name": "shop",
       "srcPath": "./features/shop"
+    },
+    {
+      "name": "companion",
+      "srcPath": "./features/companion"
     }
   ]
 }

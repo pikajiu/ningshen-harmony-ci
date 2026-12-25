@@ -9,6 +9,15 @@ export interface WidgetSnapshot {
   tails: number;
   foxName: string;
   day: string;
+  partnerPaired: boolean;
+  partnerNickname: string;
+  partnerState: string;
+  partnerCoat: string;
+  partnerTails: number;
+  partnerElapsed: number;
+  partnerUpdatedAt: number;
+  partnerStale: boolean;
+  entitlementStatus: string;
 }
 
 /** 卡片进程只读快照，不依赖 UI 进程的 PersistentStorage。 */
@@ -26,11 +35,24 @@ export class WidgetStore {
     const store: preferences.Preferences = WidgetStore.open(context);
     const day: string = todayKey(new Date());
     const savedDay: string = store.getSync('day', '') as string;
+    const partnerUpdatedAt: number = store.getSync('partnerUpdatedAt', 0) as number;
+    const partnerStale: boolean = partnerUpdatedAt <= 0 || Date.now() - partnerUpdatedAt > 120000;
+    const rawState: string = store.getSync('partnerState', 'offline') as string;
+    const effectiveState: string = rawState === 'dormant' ? 'dormant' : (partnerStale ? 'offline' : rawState);
     const snapshot: WidgetSnapshot = {
       todayMinutes: savedDay === day ? store.getSync('todayMinutes', 0) as number : 0,
       tails: store.getSync('tails', 1) as number,
       foxName: store.getSync('foxName', '阿凝') as string,
-      day: day
+      day: day,
+      partnerPaired: store.getSync('partnerPaired', false) as boolean,
+      partnerNickname: store.getSync('partnerNickname', '') as string,
+      partnerState: effectiveState,
+      partnerCoat: store.getSync('partnerCoat', 'snow') as string,
+      partnerTails: store.getSync('partnerTails', 1) as number,
+      partnerElapsed: partnerStale ? 0 : store.getSync('partnerElapsed', 0) as number,
+      partnerUpdatedAt: partnerUpdatedAt,
+      partnerStale: partnerStale,
+      entitlementStatus: store.getSync('entitlementStatus', 'none') as string
     };
     return snapshot;
   }

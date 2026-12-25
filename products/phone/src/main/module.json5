@@ -36,10 +36,20 @@
               {
                 "scheme": "ningshen",
                 "host": "focus"
+              },
+              {
+                "scheme": "ningshen",
+                "host": "companion"
               }
             ]
           }
         ]
+      }
+    ],
+    "metadata": [
+      {
+        "name": "client_id",
+        "value": "UNCONFIGURED_AGC_CLIENT_ID"
       }
     ],
     "extensionAbilities": [
@@ -80,6 +90,10 @@
       {
         // 后台/熄屏专注到点时发送本地提醒
         "name": "ohos.permission.PUBLISH_AGENT_REMINDER"
+      },
+      {
+        // 仅在用户主动同意并开启「案前同桌」联网共修功能后使用
+        "name": "ohos.permission.INTERNET"
       }
     ]
   }

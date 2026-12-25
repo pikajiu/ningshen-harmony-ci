@@ -72,6 +72,18 @@ export class StateKeys {
   static readonly FIRST_CARD_CLAIMED: string = 'firstCardClaimed';
   /** 结算页「明日再聚」引导卡是否已手动收起 */
   static readonly RETENTION_HOOK_DISMISSED: string = 'retentionHookDismissed';
+  /** 联网共修（案前同桌）展示态镜像，默认离线不发请求 */
+  static readonly COMPANION_CONSENTED: string = 'companionConsented';
+  static readonly COMPANION_PAIRED: string = 'companionPaired';
+  static readonly COMPANION_ORIGIN: string = 'companionOrigin';
+  static readonly PARTNER_NICKNAME: string = 'partnerNickname';
+  static readonly PARTNER_STATE: string = 'partnerState';
+  static readonly PARTNER_COAT: string = 'partnerCoat';
+  static readonly PARTNER_TAILS: string = 'partnerTails';
+  static readonly PARTNER_ELAPSED: string = 'partnerElapsed';
+  static readonly PARTNER_UPDATED_AT: string = 'partnerUpdatedAt';
+  static readonly PARTNER_STALE: string = 'partnerStale';
+  static readonly COMPANION_ENTITLEMENT: string = 'companionEntitlement';
 }
 
 // 初始化和清除共用默认值，避免新增状态遗漏重置。
@@ -125,6 +137,17 @@ function applyDefaults(reset: boolean): void {
   defaultValue<number>(StateKeys.FOCUS_REMINDER_ID, -1, reset);
   defaultValue<boolean>(StateKeys.FIRST_CARD_CLAIMED, false, reset);
   defaultValue<boolean>(StateKeys.RETENTION_HOOK_DISMISSED, false, reset);
+  defaultValue<boolean>(StateKeys.COMPANION_CONSENTED, false, reset);
+  defaultValue<boolean>(StateKeys.COMPANION_PAIRED, false, reset);
+  defaultValue<string>(StateKeys.COMPANION_ORIGIN, '', reset);
+  defaultValue<string>(StateKeys.PARTNER_NICKNAME, '', reset);
+  defaultValue<string>(StateKeys.PARTNER_STATE, 'offline', reset);
+  defaultValue<string>(StateKeys.PARTNER_COAT, 'snow', reset);
+  defaultValue<number>(StateKeys.PARTNER_TAILS, 1, reset);
+  defaultValue<number>(StateKeys.PARTNER_ELAPSED, 0, reset);
+  defaultValue<number>(StateKeys.PARTNER_UPDATED_AT, 0, reset);
+  defaultValue<boolean>(StateKeys.PARTNER_STALE, true, reset);
+  defaultValue<string>(StateKeys.COMPANION_ENTITLEMENT, 'none', reset);
 }
 
 export function initAppState(): void {

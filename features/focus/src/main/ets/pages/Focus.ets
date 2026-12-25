@@ -3,7 +3,7 @@ import { LineIcon } from '@ns/uikit';
 import { BREAKPOINT_KEY, BREAKPOINT_SM } from '@ns/core';
 import { isTablet } from '@ns/core';
 import { CONTENT_MAX_WIDTH, DIALOG_MAX_WIDTH } from '@ns/uikit';
-import { WidgetSync, Stones, StoneGain, StudyStore, DayTotal, DaySummary, leaveDates } from '@ns/data';
+import { WidgetSync, Stones, StoneGain, StudyStore, DayTotal, DaySummary, leaveDates, CompanionSync } from '@ns/data';
 import { StateKeys, todayKey } from '@ns/core';
 import { hilog } from '@kit.PerformanceAnalysisKit';
 import { power, systemDateTime } from '@kit.BasicServicesKit';
@@ -396,6 +396,7 @@ struct Focus {
         this.lastTouch = Date.now();
         SoundPlayer.playChime(getContext(this));
         SoundPlayer.startNoise(getContext(this), this.whiteNoise);
+        CompanionSync.onFocusStarted(getContext(this)).catch((): void => {});
         this.startWatcher();
       }
       return;
@@ -420,12 +421,23 @@ struct Focus {
     const wasTurned: boolean = this.session.turnedSeconds > this.session.awaySeconds;
     const result: TickResult = this.session.tick(present, yaw, trusted);
     this.mirror();
+    if (this.phase === 'focus') {
+      CompanionSync.onFocusHeartbeat(getContext(this), this.session.effectiveSeconds).catch((): void => {});
+      if (this.session.effectiveSeconds > 0 && Math.floor(this.session.effectiveSeconds) % 30 === 0) {
+        CompanionSync.pollLiveInteraction(getContext(this)).then((msg: string): void => {
+          if (msg.length > 0 && this.alive && this.visible && !this.ending) {
+            promptAction.showToast({ message: msg });
+          }
+        }).catch((): void => {});
+      }
+    }
     if (result.startedWarn) {
       Haptics.light();
     }
     if (result.startedAlert) {
       Haptics.medium();
       this.showAway = true;
+      CompanionSync.onFocusPaused(getContext(this), this.session.effectiveSeconds).catch((): void => {});
     }
     if (result.returnedAfter > 0) {
       promptAction.showToast({ message: wasTurned ?
@@ -615,6 +627,7 @@ struct Focus {
     this.todayMinutes += minutes;
     this.practiceHours += gain / 60;
     WidgetSync.push(getContext(this));
+    CompanionSync.onFocusFinished(getContext(this), minutes).catch((): void => {});
     saveLastSession(summary);
     this.stopWatcher();
     SoundPlayer.playChime(getContext(this));

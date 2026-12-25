@@ -13,7 +13,19 @@ export default class EntryFormAbility extends FormExtensionAbility {
     } catch (e) {
       hilog.error(0x0000, 'Widget', '卡片同步失败：%{public}s', String(e));
       const snapshot: WidgetSnapshot = {
-        todayMinutes: 0, tails: 1, foxName: '阿凝', day: todayKey(new Date())
+        todayMinutes: 0,
+        tails: 1,
+        foxName: '阿凝',
+        day: todayKey(new Date()),
+        partnerPaired: false,
+        partnerNickname: '',
+        partnerState: 'offline',
+        partnerCoat: 'snow',
+        partnerTails: 1,
+        partnerElapsed: 0,
+        partnerUpdatedAt: 0,
+        partnerStale: true,
+        entitlementStatus: 'none'
       };
       return formBindingData.createFormBindingData(snapshot);
     }

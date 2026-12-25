@@ -27,6 +27,8 @@ export struct PracticeView {
   @StorageLink('stones') stones: number = 0;
   @StorageLink('foxDim') foxDim: boolean = false;
   @StorageLink('leaveUsedDays') @Watch('refreshLeave') leaveUsedDays: number = 0;
+  @StorageProp('companionPaired') companionPaired: boolean = false;
+  @StorageProp('partnerNickname') partnerNickname: string = '';
   @State leaveAvailable: number = 0;
   @State averageDailyHours: number = 0;
   @State currentDay: string = todayKey(new Date());
@@ -169,6 +171,8 @@ export struct PracticeView {
         this.openRoute(Routes.LEAVE);
       } else if (p.title === '书斋商店') {
         this.openRoute(Routes.SHOP);
+      } else if (p.title === '案前同桌') {
+        this.openRoute(Routes.COMPANION);
       } else {
         promptAction.showToast({ message: `${p.title}：开发中` });
       }
@@ -246,6 +250,19 @@ export struct PracticeView {
           this.wideTile({ title: '书斋商店', subtitle: `灵石 ${this.stones}` })
           this.wideTile({ title: '狐谱', subtitle: this.tails() === 9 ? '可以出关了' : '修满后收进这里' })
         }.width('100%').layoutWeight(1)
+        Row({ space: 16 }) {
+          Row({ space: 12 }) {
+            Column({ space: 4 }) {
+              Text('案前同桌').fontSize(17).fontWeight(FontWeight.Bold).fontColor($r('app.color.ink'))
+              Text(this.companionPaired ? `与 ${this.partnerNickname || '同桌'} 静坐` : '邀一位熟人跨端共修')
+                .fontSize(13).fontColor($r('app.color.muted'))
+            }.alignItems(HorizontalAlign.Start).layoutWeight(1)
+            Text('›').fontSize(20).fontColor($r('app.color.muted'))
+          }
+            .width('100%').height(68).padding({ left: 20, right: 20 })
+            .borderRadius(20).backgroundColor($r('app.color.card'))
+            .onClick((): void => { this.openRoute(Routes.COMPANION); })
+        }.width('100%')
       }.width('38%').constraintSize({ maxWidth: 452 }).height('100%')
     }.width('100%').height('100%').padding({ top: 40, bottom: 40, left: 48, right: 48 })
       .backgroundColor($r('app.color.paper'))
@@ -328,6 +345,17 @@ export struct PracticeView {
           this.tallTile({ title: '书斋商店', subtitle: `灵石 ${this.stones}` })
           this.tallTile({ title: '狐谱', subtitle: this.tails() === 9 ? '可以出关了' : '修满后收进这里' })
         }.width('100%').height(108)
+        Row({ space: 12 }) {
+          Column({ space: 4 }) {
+            Text('案前同桌').fontSize(18).fontWeight(FontWeight.Bold).fontColor($r('app.color.ink'))
+            Text(this.companionPaired ? `与 ${this.partnerNickname || '同桌'} 静坐` : '邀一位熟人跨端共修')
+              .fontSize(14).fontColor($r('app.color.muted'))
+          }.alignItems(HorizontalAlign.Start).layoutWeight(1)
+          Text('›').fontSize(20).fontColor($r('app.color.muted'))
+        }
+          .width('100%').height(76).padding({ left: 24, right: 24 })
+          .borderRadius(24).backgroundColor($r('app.color.card'))
+          .onClick((): void => { this.openRoute(Routes.COMPANION); })
 
       }.width('100%').padding({ top: 44, left: 48, right: 48, bottom: 48 })
     }.width('100%').height('100%').scrollBar(BarState.Off).align(Alignment.Top)
@@ -398,6 +426,12 @@ export struct PracticeView {
             Row({ space: 10 }) {
               this.tile({ title: '书斋商店', subtitle: `灵石 ${this.stones}` })
               this.tile({ title: '狐谱', subtitle: this.tails() === 9 ? '可以出关了' : '修满后收进这里' })
+            }.width('100%')
+            Row() {
+              this.tile({
+                title: '案前同桌',
+                subtitle: this.companionPaired ? `与 ${this.partnerNickname || '同桌'} 并坐` : '邀熟人跨端共修'
+              })
             }.width('100%')
           }.width('100%')
         }.constraintSize({ maxWidth: CONTENT_MAX_WIDTH }).width('100%').padding({ top: 40, left: 24, right: 24, bottom: 16 })

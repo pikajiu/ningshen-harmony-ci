@@ -12,4 +12,6 @@ export class Routes {
   static readonly REPORT: string = 'Report';
   static readonly POLICY: string = 'Policy';
   static readonly ONBOARDING: string = 'Onboarding';
+  static readonly COMPANION: string = 'Companion';
+  static readonly COMPANION_WEEKLY: string = 'CompanionWeekly';
 }
