@@ -54,6 +54,7 @@ export struct MeView {
   @StorageLink('reminderTime') reminderTime: string = '19:30';
   @StorageLink('chimeEnabled') chimeEnabled: boolean = true;
   @StorageLink('cameraEnabled') cameraEnabled: boolean = false;
+  @StorageLink('allowBackgroundFocus') allowBackgroundFocus: boolean = false;
   @StorageLink('breakMinutes') breakMinutes: number = 5;
   @StorageLink('whiteNoise') whiteNoise: string = 'off';
   @State reminderDraft: boolean = false;
@@ -246,6 +247,25 @@ export struct MeView {
   }
 
   @Builder
+  backgroundFocusRow() {
+    Column() {
+      Row({ space: 8 }) {
+        Column({ space: 2 }) {
+          Text('后台与熄屏继续计时').fontSize(15).fontColor($r('app.color.ink'))
+          Text('开启后，锁屏或切出查资料时继续计时；关闭则离开页面立即暂停').fontSize(12).fontColor($r('app.color.muted'))
+        }.alignItems(HorizontalAlign.Start).layoutWeight(1)
+        Text(this.allowBackgroundFocus ? '开' : '关').fontSize(14).fontColor($r('app.color.muted'))
+        Toggle({ type: ToggleType.Switch, isOn: this.allowBackgroundFocus })
+          .selectedColor($r('app.color.ink')).switchPointColor($r('app.color.card'))
+          .constraintSize({ minWidth: 56, minHeight: 56 })
+          .accessibilityText('后台与熄屏继续计时')
+          .onChange((value: boolean) => { this.allowBackgroundFocus = value; })
+      }.width('100%').constraintSize({ minHeight: 64 })
+      Divider().color($r('app.color.line')).strokeWidth(1)
+    }.width('100%')
+  }
+
+  @Builder
   chimeRow() {
     Column() {
       Row({ space: 8 }) {
@@ -417,8 +437,9 @@ export struct MeView {
             Column() {
               this.caption('提醒与声音')
               Column() {
-                // 每日提醒等“代理提醒”权限批下来后再放回来（1.2.0 暂时隐藏）
+                this.wideSettingRow({ label: '每日提醒', value: this.reminderEnabled ? this.reminderTime : '不提醒', divided: true })
                 this.cameraRow()
+                this.backgroundFocusRow()
                 this.wideSettingRow({ label: '走神提醒语气', value: this.reminderTone, divided: true })
                 this.wideSettingRow({ label: '专注后休息', value: this.breakMinutes > 0 ? `${this.breakMinutes} 分钟` : '不休息', divided: true })
                 this.chimeRow()
@@ -511,8 +532,9 @@ export struct MeView {
               Column() {
                 this.caption('提醒与声音')
                 Column() {
-                  // 每日提醒等“代理提醒”权限批下来后再放回来（1.2.0 暂时隐藏）
+                  this.wideSettingRow({ label: '每日提醒', value: this.reminderEnabled ? this.reminderTime : '不提醒', divided: true })
                   this.cameraRow()
+                  this.backgroundFocusRow()
                   this.wideSettingRow({ label: '走神提醒语气', value: this.reminderTone, divided: true })
                   this.wideSettingRow({ label: '专注后休息', value: this.breakMinutes > 0 ? `${this.breakMinutes} 分钟` : '不休息', divided: true })
                   this.chimeRow()
@@ -554,8 +576,9 @@ export struct MeView {
             Column() {
               this.caption('提醒与声音')
               Column() {
-                // 每日提醒等“代理提醒”权限批下来后再放回来（1.2.0 暂时隐藏）
+                this.settingRow({ label: '每日提醒', value: this.reminderEnabled ? this.reminderTime : '不提醒', divided: true })
                 this.cameraRow()
+                this.backgroundFocusRow()
                 this.settingRow({ label: '走神提醒语气', value: this.reminderTone, divided: true })
                 this.settingRow({ label: '专注后休息', value: this.breakMinutes > 0 ? `${this.breakMinutes} 分钟` : '不休息', divided: true })
                 this.chimeRow()

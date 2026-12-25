@@ -250,11 +250,32 @@ export class FocusSession {
     this.phase = 'focus';
   }
 
-  /** 切出 App 后回来 */
+  /** 切出 App 后回来（严格模式） */
   recordSwitch(seconds: number): void {
     if (seconds > 0) {
       this.distractions.push({ type: 'switch', seconds: seconds });
     }
+  }
+
+  /**
+   * 后台/熄屏继续计时模式：返回前台时按经过秒数补算有效时长，不计切屏。
+   * 返回本次专注是否已达到计划时长。
+   */
+  advanceBackground(seconds: number): boolean {
+    const delta: number = Math.max(0, Math.floor(seconds));
+    this.awaySeconds = 0;
+    this.turnedSeconds = 0;
+    this.countedThisAbsence = false;
+    this.phase = 'focus';
+    if (delta > 0) {
+      this.elapsedSeconds += delta;
+      if (this.unlimited) {
+        this.effectiveSeconds += delta;
+      } else {
+        this.effectiveSeconds = Math.min(this.config.plannedSeconds, this.effectiveSeconds + delta);
+      }
+    }
+    return this.finished;
   }
 }
 

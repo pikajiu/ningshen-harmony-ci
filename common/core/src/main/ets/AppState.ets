@@ -62,8 +62,16 @@ export class StateKeys {
   static readonly ORNAMENT: string = 'ornament';
   /** 摄像头陪伴开关（默认关闭，按需开启） */
   static readonly CAMERA_ENABLED: string = 'cameraEnabled';
+  /** 后台与熄屏继续计时（默认关闭，保持严格防切屏） */
+  static readonly ALLOW_BACKGROUND_FOCUS: string = 'allowBackgroundFocus';
+  /** 首次切屏提示中「一键开启后台计时」引导是否已展示 */
+  static readonly BG_FOCUS_HINT_SHOWN: string = 'bgFocusHintShown';
+  /** 当前预约的番茄到点代理提醒 id；-1 表示没有 */
+  static readonly FOCUS_REMINDER_ID: string = 'focusReminderId';
   /** 首日完成第一轮专注的「初见纪念卡」是否已收下 */
   static readonly FIRST_CARD_CLAIMED: string = 'firstCardClaimed';
+  /** 结算页「明日再聚」引导卡是否已手动收起 */
+  static readonly RETENTION_HOOK_DISMISSED: string = 'retentionHookDismissed';
 }
 
 // 初始化和清除共用默认值，避免新增状态遗漏重置。
@@ -112,7 +120,11 @@ function applyDefaults(reset: boolean): void {
   defaultValue<string>(StateKeys.CUSHION, 'plain', reset);
   defaultValue<string>(StateKeys.ORNAMENT, 'none', reset);
   defaultValue<boolean>(StateKeys.CAMERA_ENABLED, false, reset);
+  defaultValue<boolean>(StateKeys.ALLOW_BACKGROUND_FOCUS, false, reset);
+  defaultValue<boolean>(StateKeys.BG_FOCUS_HINT_SHOWN, false, reset);
+  defaultValue<number>(StateKeys.FOCUS_REMINDER_ID, -1, reset);
   defaultValue<boolean>(StateKeys.FIRST_CARD_CLAIMED, false, reset);
+  defaultValue<boolean>(StateKeys.RETENTION_HOOK_DISMISSED, false, reset);
 }
 
 export function initAppState(): void {

@@ -1,5 +1,8 @@
 import { media } from '@kit.MediaKit';
 import { audio } from '@kit.AudioKit';
+import { avSession } from '@kit.AVSessionKit';
+import { backgroundTaskManager } from '@kit.BackgroundTasksKit';
+import { common, wantAgent, WantAgent } from '@kit.AbilityKit';
 import { hilog } from '@kit.PerformanceAnalysisKit';
 import { BusinessError } from '@kit.BasicServicesKit';
 import { resourceManager } from '@kit.LocalizationKit';
@@ -123,6 +126,12 @@ export class SoundPlayer {
   private static tasks: SoundTask[] = [];
   private static noiseWork: Promise<void> = Promise.resolve();
   private static noiseVersion: number = 0;
+  private static bgSession: avSession.AVSession | undefined = undefined;
+  private static bgRunning: boolean = false;
+  private static bgStopTimer: number = -1;
+  private static bgContext: Context | undefined = undefined;
+  private static bgQueue: Promise<void> = Promise.resolve();
+  private static bgVersion: number = 0;
 
   static noiseLabel(kind: string, offLabel: string = '关'): string {
     if (kind === 'rain') { return '细雨'; }
@@ -185,12 +194,125 @@ export class SoundPlayer {
   }
 
   static stopNoise(): void {
+    SoundPlayer.clearBgStopTimer();
     SoundPlayer.noiseVersion++;
     const task: SoundTask | undefined = SoundPlayer.noise;
     SoundPlayer.noise = undefined;
     if (task !== undefined) {
       const released: Promise<void> = task.release();
       SoundPlayer.noiseWork = SoundPlayer.noiseWork.then(() => released);
+    }
+  }
+
+  /** 熄屏白噪音保活：申请音频后台长时任务并激活媒体会话，支持到点自动停播释放。 */
+  static startBackgroundAudio(context: Context, stopAfterSeconds: number = 0): Promise<void> {
+    SoundPlayer.clearBgStopTimer();
+    const version: number = ++SoundPlayer.bgVersion;
+    SoundPlayer.bgContext = context;
+    const operation: Promise<void> = SoundPlayer.bgQueue.then(async (): Promise<void> => {
+      if (version !== SoundPlayer.bgVersion) {
+        return;
+      }
+      await SoundPlayer.performStartBackgroundAudio(context, stopAfterSeconds, version);
+    }).catch((e: Object): void => {
+      hilog.warn(0x0000, 'SoundPlayer', '后台音频启动队列异常：%{public}s', String(e));
+    });
+    SoundPlayer.bgQueue = operation;
+    return operation;
+  }
+
+  private static async performStartBackgroundAudio(
+    context: Context,
+    stopAfterSeconds: number,
+    version: number
+  ): Promise<void> {
+    try {
+      if (SoundPlayer.bgSession === undefined) {
+        const session: avSession.AVSession = await avSession.createAVSession(context, 'ningshen_noise', 'audio');
+        await session.setAVMetadata({
+          assetId: 'ningshen_ambient',
+          title: '凝神白噪音',
+          artist: '凝神'
+        });
+        await session.activate();
+        SoundPlayer.bgSession = session;
+      }
+      if (!SoundPlayer.bgRunning) {
+        const uiContext: common.UIAbilityContext = context as common.UIAbilityContext;
+        const info: wantAgent.WantAgentInfo = {
+          wants: [{
+            bundleName: uiContext.abilityInfo.bundleName,
+            abilityName: uiContext.abilityInfo.name
+          }],
+          actionType: wantAgent.OperationType.START_ABILITY,
+          requestCode: 0,
+          actionFlags: [wantAgent.WantAgentFlags.UPDATE_PRESENT_FLAG]
+        };
+        const agent: WantAgent = await wantAgent.getWantAgent(info);
+        await backgroundTaskManager.startBackgroundRunning(
+          uiContext,
+          backgroundTaskManager.BackgroundMode.AUDIO_PLAYBACK,
+          agent
+        );
+        SoundPlayer.bgRunning = true;
+      }
+    } catch (e) {
+      const err: BusinessError = e as BusinessError;
+      hilog.warn(0x0000, 'SoundPlayer', '启动后台音频任务失败：%{public}d', err.code);
+    }
+    if (stopAfterSeconds > 0 && version === SoundPlayer.bgVersion) {
+      const delayMs: number = Math.max(1000, Math.ceil(stopAfterSeconds * 1000));
+      SoundPlayer.bgStopTimer = setTimeout((): void => {
+        SoundPlayer.bgStopTimer = -1;
+        SoundPlayer.stopNoise();
+        const ctx: Context | undefined = SoundPlayer.bgContext;
+        if (ctx !== undefined) {
+          SoundPlayer.stopBackgroundAudio(ctx);
+        }
+      }, delayMs);
+    }
+  }
+
+  /** 结束后台音频长时任务并释放媒体会话。 */
+  static stopBackgroundAudio(context: Context): Promise<void> {
+    SoundPlayer.clearBgStopTimer();
+    SoundPlayer.bgVersion++;
+    const operation: Promise<void> = SoundPlayer.bgQueue.then(async (): Promise<void> => {
+      await SoundPlayer.performStopBackgroundAudio(context);
+    }).catch((e: Object): void => {
+      hilog.warn(0x0000, 'SoundPlayer', '后台音频停止队列异常：%{public}s', String(e));
+    });
+    SoundPlayer.bgQueue = operation;
+    return operation;
+  }
+
+  private static async performStopBackgroundAudio(context: Context): Promise<void> {
+    SoundPlayer.clearBgStopTimer();
+    if (SoundPlayer.bgRunning) {
+      SoundPlayer.bgRunning = false;
+      try {
+        await backgroundTaskManager.stopBackgroundRunning(context as common.UIAbilityContext);
+      } catch (e) {
+        const err: BusinessError = e as BusinessError;
+        hilog.warn(0x0000, 'SoundPlayer', '停止后台音频任务失败：%{public}d', err.code);
+      }
+    }
+    const session: avSession.AVSession | undefined = SoundPlayer.bgSession;
+    SoundPlayer.bgSession = undefined;
+    if (session !== undefined) {
+      try {
+        await session.destroy();
+      } catch (e) {
+        const err: BusinessError = e as BusinessError;
+        hilog.warn(0x0000, 'SoundPlayer', '释放媒体会话失败：%{public}d', err.code);
+      }
+    }
+  }
+
+  private static clearBgStopTimer(): void {
+    if (SoundPlayer.bgStopTimer !== -1) {
+      clearTimeout(SoundPlayer.bgStopTimer);
+      SoundPlayer.bgStopTimer = -1;
     }
   }
 

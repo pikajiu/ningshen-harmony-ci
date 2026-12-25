@@ -6,8 +6,10 @@ import { curves, promptAction, router } from '@kit.ArkUI';
 import { AningFox, DecorItem, COATS, CUSHIONS, ORNAMENTS } from '@ns/uikit';
 import { Haptics } from '@ns/core';
 import { segmentProgress, tailThresholds, tailName, sessionCompanionNote } from '@ns/core';
+import { CoatRequirement, NextTailProgress, NextCoatProgress, nextTailProgress, nextCoatProgress } from '@ns/core';
+import { DailyReminder, ReminderResult } from '@ns/core';
 import { SessionResult, loadLastSession } from '@ns/core';
-import { LeaveBook, leaveDates, Stones } from '@ns/data';
+import { LeaveBook, leaveDates, Stones, unlockedTails } from '@ns/data';
 import { StateKeys, todayKey } from '@ns/core';
 import { StudyRecord, StudyStore } from '@ns/data';
 import { hilog } from '@kit.PerformanceAnalysisKit';
@@ -35,9 +37,20 @@ struct Done {
   }
 
   @StorageProp('breakMinutes') breakMinutes: number = 5;
+  @StorageLink(StateKeys.RETENTION_HOOK_DISMISSED) retentionHookDismissed: boolean = false;
+  @StorageProp(StateKeys.REMINDER_ENABLED) reminderEnabled: boolean = false;
+  @StorageProp(StateKeys.REMINDER_TIME) reminderTime: string = '19:30';
+  @StorageProp(StateKeys.FOX_NAME) foxName: string = '阿凝';
   @State result: SessionResult | undefined = undefined;
   @State stoneBalance: number = 0;
   @State stoneHint: string = '';
+  @State nextTailSummary: string = '';
+  @State nextCoatSummary: string = '';
+  @State defaultReminderTime: string = '19:30';
+  @State enablingReminder: boolean = false;
+  @State reminderActivatedHere: boolean = false;
+  @State reminderError: string = '';
+  @State widgetGuideExpanded: boolean = false;
   @State countedMinutes: number = 0;
   @State progress: number = 0;
   @State sealScale: number = 1.7;
@@ -46,7 +59,19 @@ struct Done {
   private stampTimer: number = -1;
   private settleTimer: number = -1;
   private progressTimer: number = -1;
+  private progressRefreshSeq: number = 0;
   private active: boolean = false;
+
+  private static formatReminderTime(date: Date): string {
+    const h: number = date.getHours();
+    const m: number = date.getMinutes();
+    if (!Number.isInteger(h) || !Number.isInteger(m) || h < 0 || h > 23 || m < 0 || m > 59) {
+      return '19:30';
+    }
+    const hh: string = h < 10 ? `0${h}` : `${h}`;
+    const mm: string = m < 10 ? `0${m}` : `${m}`;
+    return `${hh}:${mm}`;
+  }
 
   private shareToday(): void {
     const minutes: number = AppStorage.get<number>(StateKeys.TODAY_MINUTES) ?? 0;
@@ -71,9 +96,10 @@ struct Done {
 
   aboutToAppear(): void {
     this.active = true;
-    this.refreshStones();
     const result: SessionResult | undefined = loadLastSession();
     this.result = result;
+    this.defaultReminderTime = Done.formatReminderTime(new Date());
+    this.refreshStones();
     if (result === undefined) {
       return;
     }
@@ -156,6 +182,236 @@ struct Done {
     }
     this.stoneHint = cheapest === undefined ? '' : this.stoneBalance >= cheapest.cost ?
       `· 够兑换“${cheapest.name}”了` : `· 再学 ${cheapest.cost - this.stoneBalance} 分钟可换“${cheapest.name}”`;
+    this.refreshProgress();
+  }
+
+  private refreshProgress(): void {
+    const result: SessionResult | undefined = this.result;
+    if (result === undefined) {
+      this.nextTailSummary = '';
+      this.nextCoatSummary = '';
+      return;
+    }
+    const tailProgress: NextTailProgress = nextTailProgress(result.practiceHoursAfter, result.goalTotalHours);
+    this.nextTailSummary = tailProgress.summaryText;
+
+    const coats: CoatRequirement[] = [];
+    const ownedCoatKeys: string[] = [];
+    for (let i: number = 0; i < COATS.length; i++) {
+      const item: DecorItem = COATS[i];
+      coats.push(new CoatRequirement(item.key, item.name, item.cost, item.unlockTails));
+      if (Stones.isOwned('coat', item.key)) {
+        ownedCoatKeys.push(item.key);
+      }
+    }
+
+    const immediateCoat: NextCoatProgress = nextCoatProgress(
+      coats,
+      ownedCoatKeys,
+      tailProgress.currentTails,
+      this.stoneBalance,
+      result.practiceHoursAfter,
+      result.goalTotalHours
+    );
+    this.nextCoatSummary = immediateCoat.summaryText;
+
+    const seq: number = ++this.progressRefreshSeq;
+    unlockedTails(tailProgress.currentTails).then((maxTails: number): void => {
+      if (!this.active || seq !== this.progressRefreshSeq) {
+        return;
+      }
+      const resolvedTails: number = Math.max(tailProgress.currentTails, maxTails);
+      if (resolvedTails === tailProgress.currentTails) {
+        return;
+      }
+      const updatedCoat: NextCoatProgress = nextCoatProgress(
+        coats,
+        ownedCoatKeys,
+        resolvedTails,
+        this.stoneBalance,
+        result.practiceHoursAfter,
+        result.goalTotalHours
+      );
+      this.nextCoatSummary = updatedCoat.summaryText;
+    }).catch((e: Object): void => {
+      hilog.error(0x0000, 'Focus', '读取已解锁尾数失败：%{public}s', String(e));
+    });
+  }
+
+  private displayFoxName(): string {
+    const trimmed: string = this.foxName.trim();
+    return trimmed.length > 0 ? trimmed : '阿凝';
+  }
+
+  private savedReminderTime(): string {
+    const trimmed: string = this.reminderTime.trim();
+    return trimmed.length > 0 ? trimmed : this.defaultReminderTime;
+  }
+
+  private shouldShowRetentionHook(): boolean {
+    const result: SessionResult | undefined = this.result;
+    if (result === undefined || this.retentionHookDismissed) {
+      return false;
+    }
+    return this.reminderActivatedHere || result.firstSession === true || !this.reminderEnabled;
+  }
+
+  private dismissRetentionHook(): void {
+    this.retentionHookDismissed = true;
+  }
+
+  private toggleWidgetGuide(): void {
+    this.widgetGuideExpanded = !this.widgetGuideExpanded;
+  }
+
+  private enableTomorrowReminder(): void {
+    if (this.enablingReminder) {
+      return;
+    }
+    this.enablingReminder = true;
+    this.reminderError = '';
+    DailyReminder.enable(getContext(this), this.defaultReminderTime).then((res: ReminderResult): void => {
+      if (!this.active) {
+        return;
+      }
+      this.enablingReminder = false;
+      if (res === ReminderResult.OK) {
+        this.reminderActivatedHere = true;
+        this.reminderError = '';
+      } else if (res === ReminderResult.NOTIFY_OFF) {
+        this.reminderError = '需要在系统设置里允许凝神发送通知';
+      } else {
+        this.reminderError = '暂时无法开启提醒，可在「我的」里再试';
+      }
+    }).catch((e: Object): void => {
+      hilog.error(0x0000, 'Focus', '开启每日提醒失败：%{public}s', String(e));
+      if (!this.active) {
+        return;
+      }
+      this.enablingReminder = false;
+      this.reminderError = '暂时无法开启提醒，可在「我的」里再试';
+    });
+  }
+
+  @Builder
+  nextProgressLines(): void {
+    if (this.nextTailSummary.length > 0 || this.nextCoatSummary.length > 0) {
+      Column({ space: 4 }) {
+        if (this.nextTailSummary.length > 0) {
+          Text(this.nextTailSummary)
+            .fontSize(this.wide || this.tall ? 13 : 12)
+            .lineHeight(18)
+            .fontColor($r('app.color.ink'))
+        }
+        if (this.nextCoatSummary.length > 0) {
+          Text(this.nextCoatSummary)
+            .fontSize(this.wide || this.tall ? 13 : 12)
+            .lineHeight(18)
+            .fontColor($r('app.color.muted'))
+        }
+      }.width('100%').alignItems(HorizontalAlign.Start).margin({ top: 4 })
+    }
+  }
+
+  @Builder
+  retentionHookCard(): void {
+    Column({ space: 10 }) {
+      Row() {
+        Text('明日再聚').fontSize(15).fontWeight(FontWeight.Medium).fontColor($r('app.color.ink'))
+        Blank()
+        Text('收起')
+          .fontSize(13)
+          .fontColor($r('app.color.muted'))
+          .padding({ left: 12, right: 2 })
+          .constraintSize({ minHeight: 44 })
+          .accessibilityText('收起明日再聚引导')
+          .clickEffect({ level: ClickEffectLevel.LIGHT })
+          .onClick((): void => {
+            this.dismissRetentionHook();
+          })
+      }.width('100%').alignItems(VerticalAlign.Center)
+
+      if (this.reminderEnabled) {
+        Column({ space: 4 }) {
+          Text(`已约好每天 ${this.savedReminderTime()} · 明天见`)
+            .fontSize(14)
+            .fontWeight(FontWeight.Medium)
+            .fontColor($r('app.color.stone_text'))
+          Text(`每天 ${this.savedReminderTime()} 轻声唤你，${this.displayFoxName()}在蒲团上等你`)
+            .fontSize(13)
+            .lineHeight(20)
+            .fontColor($r('app.color.muted'))
+        }.width('100%').alignItems(HorizontalAlign.Start)
+      } else {
+        Column({ space: 8 }) {
+          Text('明天这时一起？')
+            .fontSize(14)
+            .fontWeight(FontWeight.Medium)
+            .fontColor($r('app.color.ink'))
+          Text(`每天 ${this.defaultReminderTime} 轻声唤你，${this.displayFoxName()}在蒲团上等你`)
+            .fontSize(13)
+            .lineHeight(20)
+            .fontColor($r('app.color.muted'))
+          Button(this.enablingReminder ? '正在开启…' : `开启明日提醒（${this.defaultReminderTime}）`, { type: ButtonType.Capsule })
+            .width('100%')
+            .constraintSize({ minHeight: 44 })
+            .backgroundColor($r('app.color.paper'))
+            .fontColor($r('app.color.ink'))
+            .fontSize(14)
+            .border({ width: 1, color: $r('app.color.control_outline') })
+            .enabled(!this.enablingReminder)
+            .accessibilityText(`开启明日提醒，每天 ${this.defaultReminderTime}`)
+            .clickEffect({ level: ClickEffectLevel.LIGHT })
+            .onClick((): void => {
+              this.enableTomorrowReminder();
+            })
+          if (this.reminderError.length > 0) {
+            Text(this.reminderError)
+              .fontSize(12)
+              .lineHeight(18)
+              .fontColor($r('app.color.cinnabar_text'))
+          }
+        }.width('100%').alignItems(HorizontalAlign.Start)
+      }
+
+      Divider().strokeWidth(1).color($r('app.color.line'))
+
+      Row({ space: 8 }) {
+        Text(`把${this.displayFoxName()}放到桌面，明天点一下就能开场`)
+          .fontSize(13)
+          .lineHeight(19)
+          .fontColor($r('app.color.muted'))
+          .layoutWeight(1)
+        Text(this.widgetGuideExpanded ? '收起步骤' : '看看怎么加')
+          .fontSize(13)
+          .fontColor($r('app.color.stone_text'))
+          .padding({ left: 8 })
+          .constraintSize({ minHeight: 44 })
+          .accessibilityText(this.widgetGuideExpanded ? '收起桌面卡片添加步骤' : '看看怎么加桌面服务卡片')
+          .clickEffect({ level: ClickEffectLevel.LIGHT })
+          .onClick((): void => {
+            this.toggleWidgetGuide();
+          })
+      }.width('100%').alignItems(VerticalAlign.Center)
+
+      if (this.widgetGuideExpanded) {
+        Text('在桌面空白处双指捏合（或长按凝神图标）→ 选择「服务卡片」→ 添加「凝神」2×2 卡片到桌面')
+          .fontSize(12)
+          .lineHeight(19)
+          .fontColor($r('app.color.body_secondary'))
+          .width('100%')
+          .padding(12)
+          .backgroundColor($r('app.color.paper'))
+          .borderRadius(12)
+      }
+    }
+    .width('100%')
+    .padding({ top: 14, bottom: 16, left: 20, right: 20 })
+    .backgroundColor($r('app.color.card'))
+    .border({ width: 1, color: $r('app.color.line') })
+    .borderRadius(this.wide || this.tall ? 24 : 20)
+    .margin({ top: 10 })
+    .alignItems(HorizontalAlign.Start)
   }
 
   @Builder
@@ -362,31 +618,34 @@ struct Done {
                   .width('100%').color($r('app.color.ink')).backgroundColor($r('app.color.paper'))
                   .style({ strokeWidth: 8 }).accessibilityText('当前尾段修为进度')
                 Text('当前尾段修为进度').fontSize(12).fontColor($r('app.color.muted'))
+                this.nextProgressLines()
               }.layoutWeight(1).alignItems(HorizontalAlign.Start)
               Stack() {
                 AningFox({ tails: this.result.tailsAfter, eyesOpen: false, foxSize: Math.min(276, ((this.viewportWidth - 112) * 0.67 - 108) * 0.34) })
               }.width('38%').constraintSize({ maxWidth: 300 }).aspectRatio(1)
                 .backgroundColor($r('app.color.paper')).borderRadius(150)
                 .border({ width: 1, color: $r('app.color.circle_outline') })
-            }.width('100%').layoutWeight(1)
+            }.width('100%')
           } else {
             Text('暂无本次结算记录').fontColor($r('app.color.muted'))
           }
-        }.layoutWeight(1).height('100%').padding({ top: 48, bottom: 48, left: 40, right: 40 })
+        }.layoutWeight(1).padding({ top: 48, bottom: 48, left: 40, right: 40 })
           .backgroundColor($r('app.color.card_soft')).borderRadius(32).alignItems(HorizontalAlign.Start)
         Column({ space: 12 }) {
           if (this.result !== undefined) {
             this.wideStonesCard()
-            Blank().layoutWeight(1)
+            if (this.shouldShowRetentionHook()) {
+              this.retentionHookCard()
+            }
               if (this.breakMinutes > 0) {
-                Button(`休息 ${this.breakMinutes} 分钟`).width('100%').height(60).margin({ top: 6 })
+                Button(`休息 ${this.breakMinutes} 分钟`).width('100%').height(60).margin({ top: 16 })
                   .backgroundColor($r('app.color.ink')).fontColor($r('app.color.on_ink'))
                   .clickEffect({ level: ClickEffectLevel.LIGHT })
                   .onClick((): void => { router.pushNamedRoute({ name: Routes.REST }).catch((e: Object): void => {
                   hilog.error(0x0000, 'Focus', '页面跳转失败：%{public}s', String(e));
                 }); })
               }
-              Button('分享今日打卡').width('100%').height(56).margin({ top: 6 })
+              Button('分享今日打卡').width('100%').height(56).margin({ top: this.breakMinutes > 0 ? 6 : 16 })
                 .backgroundColor($r('app.color.card')).fontColor($r('app.color.ink'))
                   .border({ width: 1, color: $r('app.color.line') })
                 .clickEffect({ level: ClickEffectLevel.LIGHT })
@@ -398,12 +657,12 @@ struct Done {
               })
 
           } else {
-            Blank()
             Button('完成').height(56).width('100%').backgroundColor($r('app.color.ink'))
               .fontColor($r('app.color.on_ink')).onClick((): void => { router.back(); })
           }
-        }.width('33%').constraintSize({ maxWidth: 440 }).height('100%')
-      }.width('100%').height(Math.max(this.viewportHeight, 760))
+        }.width('33%').constraintSize({ maxWidth: 440 })
+      }.width('100%').constraintSize({ minHeight: Math.max(this.viewportHeight, 760) })
+        .alignItems(VerticalAlign.Top)
         .padding({ top: 48, bottom: 48, left: 56, right: 56 })
     }.width('100%').height('100%').scrollBar(BarState.Off)
       .onAreaChange((_oldArea: Area, area: Area): void => { this.viewportHeight = Number(area.height); this.viewportWidth = Number(area.width); })
@@ -458,6 +717,7 @@ struct Done {
                   .width('100%').color($r('app.color.ink')).backgroundColor($r('app.color.paper'))
                   .style({ strokeWidth: 8 }).accessibilityText('当前尾段修为进度')
                 Text('当前尾段修为进度').fontSize(12).fontColor($r('app.color.muted'))
+                this.nextProgressLines()
               }.layoutWeight(1).alignItems(HorizontalAlign.Start)
               Stack() {
                 AningFox({ tails: this.result.tailsAfter, eyesOpen: false, foxSize: 240 })
@@ -473,7 +733,9 @@ struct Done {
         Column({ space: 12 }) {
           if (this.result !== undefined) {
             this.wideStonesCard()
-            Blank().layoutWeight(1)
+            if (this.shouldShowRetentionHook()) {
+              this.retentionHookCard()
+            }
               Row({ space: 14 }) {
               if (this.breakMinutes > 0) {
                 Button(`休息 ${this.breakMinutes} 分钟`).layoutWeight(1).height(60).margin({ top: 6 })
@@ -488,7 +750,7 @@ struct Done {
                   .border({ width: 1, color: $r('app.color.line') })
                 .clickEffect({ level: ClickEffectLevel.LIGHT })
                 .onClick((): void => { this.shareToday(); })
-              }.width('100%')
+              }.width('100%').margin({ top: 16 })
               Button(this.primaryActionLabel(), { type: ButtonType.Capsule })
                 .width('100%').height(56).backgroundColor($r('app.color.paper')).fontColor($r('app.color.muted'))
                 .clickEffect({ level: ClickEffectLevel.LIGHT }).onClick((): void => {
@@ -496,12 +758,11 @@ struct Done {
               })
 
           } else {
-            Blank()
             Button('完成').height(56).width('100%').backgroundColor($r('app.color.ink'))
               .fontColor($r('app.color.on_ink')).onClick((): void => { router.back(); })
           }
-        }.width('100%').layoutWeight(1)
-      }.width('100%').height(Math.max(this.viewportHeight, 1150))
+        }.width('100%')
+      }.width('100%').constraintSize({ minHeight: Math.max(this.viewportHeight, 1150) })
         .padding({ top: 64, bottom: 56, left: 56, right: 56 })
     }.width('100%').height('100%').scrollBar(BarState.Off).align(Alignment.Top)
       .onAreaChange((_oldArea: Area, area: Area): void => { this.viewportHeight = Number(area.height); this.viewportWidth = Number(area.width); })
@@ -559,10 +820,14 @@ struct Done {
                   .width('100%').color($r('app.color.ink')).backgroundColor($r('app.color.line'))
                   .style({ strokeWidth: 4 }).accessibilityText('当前尾段修为进度')
                 Text(this.tailLabel()).fontSize(13).fontColor($r('app.color.muted'))
+                this.nextProgressLines()
               }.width('100%').alignItems(HorizontalAlign.Start).padding({ top: 16, bottom: 16, left: 20, right: 20 })
                 .backgroundColor($r('app.color.card')).borderRadius(20).margin({ top: 12 })
               if ((this.result.stonesTotal ?? 0) > 0) {
                 this.stonesCard()
+              }
+              if (this.shouldShowRetentionHook()) {
+                this.retentionHookCard()
               }
               Blank().height(12).layoutWeight(1)
               Button(this.primaryActionLabel(), { type: ButtonType.Capsule })

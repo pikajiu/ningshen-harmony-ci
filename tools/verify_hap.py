@@ -51,25 +51,36 @@ def main() -> int:
         if app.get("bundleName") != "com.ningshen.app":
             print(f"FAIL: unexpected bundleName: {app.get('bundleName')}", file=sys.stderr)
             return 1
+        version_code = app.get("versionCode", 0)
+        if not isinstance(version_code, int) or version_code < 1006001:
+            print(f"FAIL: unexpected versionCode: {version_code} (expected >= 1006001)", file=sys.stderr)
+            return 1
         if module.get("name") != "entry":
             print(f"FAIL: unexpected module name: {module.get('name')}", file=sys.stderr)
             return 1
 
         perms = {p.get("name") for p in module.get("requestPermissions", [])}
-        if "ohos.permission.CAMERA" not in perms:
-            print(f"FAIL: CAMERA permission missing in module.json: {perms}", file=sys.stderr)
+        required_perms = {
+            "ohos.permission.CAMERA",
+            "ohos.permission.KEEP_BACKGROUND_RUNNING",
+            "ohos.permission.PUBLISH_AGENT_REMINDER",
+        }
+        missing_perms = sorted(required_perms - perms)
+        if missing_perms:
+            print(f"FAIL: missing required permissions in module.json: {missing_perms} (got {sorted(perms)})", file=sys.stderr)
             return 1
 
         # 3. Ensure sanitized legal docs do not leak personal info
         for legal_file in ("resources/rawfile/legal/privacy.md", "resources/rawfile/legal/terms.md"):
             text = zf.read(legal_file).decode("utf-8")
-            if "gmail.com" in text.lower():
-                print(f"FAIL: personal email leaked in {legal_file}", file=sys.stderr)
+            if "gmail.com" in text.lower() or "雒远" in text:
+                print(f"FAIL: personal info leaked in {legal_file}", file=sys.stderr)
                 return 1
 
         print(
             f"OK: verified {hap_path.name} ({hap_path.stat().st_size:,} bytes, "
-            f"{len(names)} entries, bundle={app.get('bundleName')}, perms={sorted(perms)})"
+            f"{len(names)} entries, bundle={app.get('bundleName')}, "
+            f"version={app.get('versionName')} ({version_code}), perms={sorted(perms)})"
         )
     return 0
 

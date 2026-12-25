@@ -56,9 +56,10 @@ export function tailThresholds(totalHours: number): number[] {
 
 /** 按累计修为（小时）算出现在有几条尾巴 */
 export function tailsAt(hours: number, thresholds: number[]): number {
+  const safeHours: number = Number.isFinite(hours) ? Math.max(0, hours) : 0;
   let tails: number = 1;
   for (let i = 1; i < thresholds.length; i++) {
-    if (hours >= thresholds[i]) {
+    if (safeHours + 1e-9 >= thresholds[i]) {
       tails = i + 1;
     }
   }
@@ -156,4 +157,150 @@ export function sessionCompanionNote(
     return `一口气静坐了 ${minutes} 分钟，心定下来的时候，时间走得真稳。`;
   }
   return `又稳稳陪你走过 ${minutes} 分钟，喝口水，准备好了我们再继续。`;
+}
+
+export class CoatRequirement {
+  key: string;
+  name: string;
+  cost: number;
+  unlockTails: number;
+
+  constructor(key: string, name: string, cost: number, unlockTails: number) {
+    this.key = key;
+    this.name = name;
+    this.cost = cost;
+    this.unlockTails = unlockTails;
+  }
+}
+
+export interface NextTailProgress {
+  currentTails: number;
+  isMaxTail: boolean;
+  nextTailName: string;
+  remainingMinutes: number;
+  summaryText: string;
+}
+
+export interface NextCoatProgress {
+  isMaxCoat: boolean;
+  coatKey: string;
+  coatName: string;
+  isStoneCoat: boolean;
+  stonesNeeded: number;
+  minutesNeeded: number;
+  summaryText: string;
+}
+
+/** 距离下一条灵尾还差多少分钟（含九尾满档边界处理） */
+export function nextTailProgress(practiceHours: number, goalTotalHours: number): NextTailProgress {
+  const safeHours: number = Number.isFinite(practiceHours) ? Math.max(0, practiceHours) : 0;
+  const thresholds: number[] = tailThresholds(goalTotalHours);
+  const currentTails: number = tailsAt(safeHours, thresholds);
+  if (currentTails >= MAX_TAILS) {
+    return {
+      currentTails: MAX_TAILS,
+      isMaxTail: true,
+      nextTailName: '',
+      remainingMinutes: 0,
+      summaryText: '已修满九尾'
+    };
+  }
+  const nextTail: number = currentTails + 1;
+  const nextName: string = tailName(nextTail);
+  const targetHours: number = thresholds[currentTails];
+  const remainingHours: number = Math.max(0, targetHours - safeHours);
+  const remainingMinutes: number = remainingHours * 60 > 1e-6 ? Math.max(1, Math.ceil(remainingHours * 60 - 1e-6)) : 0;
+  return {
+    currentTails: currentTails,
+    isMaxTail: false,
+    nextTailName: nextName,
+    remainingMinutes: remainingMinutes,
+    summaryText: `距${nextName}还差 ${formatHours(remainingMinutes / 60)}`
+  };
+}
+
+/** 距离下一款未解锁毛色还差多少灵石或分钟（与双端统一规则对齐） */
+export function nextCoatProgress(
+  coats: CoatRequirement[],
+  ownedCoatKeys: string[],
+  unlockedTailCount: number,
+  stoneBalance: number,
+  practiceHours: number,
+  goalTotalHours: number
+): NextCoatProgress {
+  const safeStones: number = Number.isFinite(stoneBalance) ? Math.max(0, Math.floor(stoneBalance)) : 0;
+  const safeHours: number = Number.isFinite(practiceHours) ? Math.max(0, practiceHours) : 0;
+  const safeUnlockedTails: number = clampTails(unlockedTailCount);
+  const thresholds: number[] = tailThresholds(goalTotalHours);
+
+  let bestStone: CoatRequirement | undefined = undefined;
+  let bestTail: CoatRequirement | undefined = undefined;
+
+  for (let i: number = 0; i < coats.length; i++) {
+    const item: CoatRequirement = coats[i];
+    if (item.cost > 0) {
+      if (ownedCoatKeys.indexOf(item.key) < 0 && (bestStone === undefined || item.cost < bestStone.cost)) {
+        bestStone = item;
+      }
+    } else if (item.unlockTails > safeUnlockedTails) {
+      if (bestTail === undefined || item.unlockTails < bestTail.unlockTails) {
+        bestTail = item;
+      }
+    }
+  }
+
+  if (bestStone === undefined && bestTail === undefined) {
+    return {
+      isMaxCoat: true,
+      coatKey: '',
+      coatName: '',
+      isStoneCoat: false,
+      stonesNeeded: 0,
+      minutesNeeded: 0,
+      summaryText: '8 款毛色已全部解锁'
+    };
+  }
+
+  const stonesNeeded: number = bestStone !== undefined ? Math.max(0, bestStone.cost - safeStones) : 0;
+  let tailCoatMinutesNeeded: number = 0;
+  if (bestTail !== undefined) {
+    const targetHours: number = thresholds[clampTails(bestTail.unlockTails) - 1];
+    const remainingHours: number = Math.max(0, targetHours - safeHours);
+    tailCoatMinutesNeeded = remainingHours * 60 > 1e-6 ? Math.max(1, Math.ceil(remainingHours * 60 - 1e-6)) : 0;
+  }
+
+  if (bestStone !== undefined && stonesNeeded === 0) {
+    return {
+      isMaxCoat: false,
+      coatKey: bestStone.key,
+      coatName: bestStone.name,
+      isStoneCoat: true,
+      stonesNeeded: 0,
+      minutesNeeded: 0,
+      summaryText: `已够兑换「${bestStone.name}」毛色（${bestStone.cost} 颗灵石）`
+    };
+  }
+
+  if (bestStone !== undefined && (bestTail === undefined || stonesNeeded <= tailCoatMinutesNeeded)) {
+    return {
+      isMaxCoat: false,
+      coatKey: bestStone.key,
+      coatName: bestStone.name,
+      isStoneCoat: true,
+      stonesNeeded: stonesNeeded,
+      minutesNeeded: stonesNeeded,
+      summaryText: `距「${bestStone.name}」毛色还差 ${stonesNeeded} 颗灵石（约 ${stonesNeeded} 分钟）`
+    };
+  }
+
+  const chosenTail: CoatRequirement = bestTail as CoatRequirement;
+  return {
+    isMaxCoat: false,
+    coatKey: chosenTail.key,
+    coatName: chosenTail.name,
+    isStoneCoat: false,
+    stonesNeeded: 0,
+    minutesNeeded: tailCoatMinutesNeeded,
+    summaryText: `距「${chosenTail.name}」毛色还差 ${formatHours(tailCoatMinutesNeeded / 60)}（修到${tailName(chosenTail.unlockTails)}）`
+  };
 }

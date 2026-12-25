@@ -18,10 +18,26 @@
         "startWindowIcon": "$media:app_icon",
         "startWindowBackground": "$color:start_window_background",
         "exported": true,
+        "backgroundModes": ["audioPlayback"],
         "skills": [
           {
             "entities": ["entity.system.home"],
             "actions": ["action.system.home"]
+          },
+          {
+            "entities": ["entity.system.browsable"],
+            "actions": ["ohos.want.action.viewData"],
+            "domainVerify": true,
+            "uris": [
+              {
+                "scheme": "https",
+                "host": "ningshen.drcn.agconnect.link"
+              },
+              {
+                "scheme": "ningshen",
+                "host": "focus"
+              }
+            ]
           }
         ]
       }
@@ -56,6 +72,14 @@
       {
         // 走神提醒、盖章时的振动
         "name": "ohos.permission.VIBRATE"
+      },
+      {
+        // 熄屏专注时保持白噪音后台播放，到点或返回前台即释放
+        "name": "ohos.permission.KEEP_BACKGROUND_RUNNING"
+      },
+      {
+        // 后台/熄屏专注到点时发送本地提醒
+        "name": "ohos.permission.PUBLISH_AGENT_REMINDER"
       }
     ]
   }

@@ -168,3 +168,38 @@ test('FocusSession keeps timing when user is present even if head is turned', ()
   assert.equal(session.effectiveSeconds, 80);
   assert.equal(session.distractionCount, 0);
 });
+
+test('FocusSession advanceBackground accumulates, caps timed sessions, ignores switches, and guards non-positive input', () => {
+  const timed = new FocusSession(makeConfig({ plannedSeconds: 600 }));
+  for (let i = 0; i < 15; i++) {
+    timed.tick(false, 0);
+  }
+  assert.equal(timed.phase, 'warn');
+  assert.equal(timed.effectiveSeconds, 10);
+
+  // Mid-session background advance adds effective seconds without counting a switch
+  assert.equal(timed.advanceBackground(120), false);
+  assert.equal(timed.effectiveSeconds, 130);
+  assert.equal(timed.switchCount, 0);
+  assert.equal(timed.distractionCount, 0);
+  assert.equal(timed.phase, 'focus');
+
+  // Zero and negative deltas are safely ignored
+  assert.equal(timed.advanceBackground(0), false);
+  assert.equal(timed.advanceBackground(-45), false);
+  assert.equal(timed.effectiveSeconds, 130);
+
+  // Exceeding remaining time caps exactly at plannedSeconds and marks finished
+  assert.equal(timed.advanceBackground(900), true);
+  assert.equal(timed.effectiveSeconds, 600);
+  assert.equal(timed.remainingSeconds, 0);
+  assert.equal(timed.finished, true);
+  assert.equal(timed.switchCount, 0);
+
+  // Unlimited session accumulates fractional floored seconds and never finishes
+  const unlimited = new FocusSession(makeConfig({ plannedSeconds: 0 }));
+  assert.equal(unlimited.advanceBackground(185.9), false);
+  assert.equal(unlimited.effectiveSeconds, 185);
+  assert.equal(unlimited.finished, false);
+  assert.equal(unlimited.switchCount, 0);
+});

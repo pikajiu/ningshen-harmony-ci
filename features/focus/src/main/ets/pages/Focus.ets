@@ -6,6 +6,7 @@ import { CONTENT_MAX_WIDTH, DIALOG_MAX_WIDTH } from '@ns/uikit';
 import { WidgetSync, Stones, StoneGain, StudyStore, DayTotal, DaySummary, leaveDates } from '@ns/data';
 import { StateKeys, todayKey } from '@ns/core';
 import { hilog } from '@kit.PerformanceAnalysisKit';
+import { power, systemDateTime } from '@kit.BasicServicesKit';
 import { applyStatusBar, Routes } from '@ns/core';
 import { abilityAccessCtrl, common, PermissionRequestResult } from '@kit.AbilityKit';
 import { promptAction, router } from '@kit.ArkUI';
@@ -13,6 +14,7 @@ import { window } from '@kit.ArkUI';
 import { AningFox } from '@ns/uikit';
 import { FocusSession, FocusConfig, FocusPhase, TickResult, DEFAULT_FOCUS_CONFIG,
   formatClock, formatAway } from '../FocusSession';
+import { FocusReminder } from '../FocusReminder';
 import { tailsAt, tailThresholds, minutesToGain } from '@ns/core';
 import { Haptics } from '@ns/core';
 import { SoundPlayer } from '@ns/core';
@@ -55,6 +57,8 @@ struct Focus {
   @StorageLink('pomodoroMinutes') pomodoroMinutes: number = 25;
   @StorageLink('whiteNoise') whiteNoise: string = 'off';
   @StorageLink('cameraEnabled') cameraEnabled: boolean = false;
+  @StorageLink('allowBackgroundFocus') allowBackgroundFocus: boolean = false;
+  @StorageLink('bgFocusHintShown') bgFocusHintShown: boolean = false;
   @State preparing: boolean = true;
   @State cameraGranted: boolean = false;
   @State countdown: number = 3;
@@ -66,6 +70,8 @@ struct Focus {
   @State timerOnly: boolean = false;
   @State showAway: boolean = false;
   @State showEnd: boolean = false;
+  @State showBgFocusHint: boolean = false;
+  @State bgFocusSwitchText: string = '';
   @State dimmed: boolean = false;
   @State holdProgress: number = 0;
   @State placementHint: string = '';
@@ -86,6 +92,7 @@ struct Focus {
   private holdStarted: number = 0;
   private lastTouch: number = 0;
   private hiddenAt: number = 0;
+  private hiddenInBackgroundMode: boolean = false;
   private alive: boolean = false;
   private visible: boolean = true;
   private ending: boolean = false;
@@ -180,6 +187,8 @@ struct Focus {
   }
 
   aboutToDisappear(): void {
+    FocusReminder.cancel();
+    SoundPlayer.stopBackgroundAudio(getContext(this));
     SoundPlayer.stopNoise();
     this.alive = false;
     this.visible = false;
@@ -190,35 +199,85 @@ struct Focus {
     this.syncWindow();
   }
 
+  private currentUptimeMs(): number {
+    try {
+      return systemDateTime.getUptime(systemDateTime.TimeType.STARTUP);
+    } catch (e) {
+      return Date.now();
+    }
+  }
+
   onPageHide(): void {
     applyStatusBar(getContext(this), this.darkMode);
-    SoundPlayer.stopNoise();
     this.visible = false;
-    // 权限、倒计时和结束确认期间不记切屏。
-    this.hiddenAt = !this.preparing && this.countdown === 0 && !this.showEnd && !this.ending ? Date.now() : 0;
+    // 权限、倒计时和结束确认期间不记切屏，也不预约后台提醒。
+    const inActiveFocus: boolean = !this.preparing && this.countdown === 0 && !this.showEnd && !this.ending;
+    this.hiddenAt = inActiveFocus ? this.currentUptimeMs() : 0;
+    this.hiddenInBackgroundMode = inActiveFocus && this.allowBackgroundFocus;
     this.cancelHold();
     this.dimmed = false;
     this.syncWindow();
     this.stopWatcher();
+    if (this.hiddenInBackgroundMode) {
+      if (!this.session.unlimited && this.session.remainingSeconds > 0) {
+        FocusReminder.schedule(getContext(this), this.session.remainingSeconds);
+      }
+      let screenOff: boolean = false;
+      try {
+        screenOff = !power.isActive();
+      } catch (e) {
+        screenOff = false;
+      }
+      if (screenOff && this.whiteNoise !== 'off') {
+        SoundPlayer.startBackgroundAudio(getContext(this), this.session.unlimited ? 0 : this.session.remainingSeconds);
+      } else {
+        SoundPlayer.stopNoise();
+      }
+    } else {
+      SoundPlayer.stopNoise();
+    }
   }
 
   onPageShow(): void {
     applyStatusBar(getContext(this), true);
     this.visible = true;
     this.refreshCameraPermission();
-    if (this.alive && this.countdown === 0 && !this.ending) {
-      SoundPlayer.startNoise(getContext(this), this.whiteNoise);
-    }
+    FocusReminder.cancel();
+    SoundPlayer.stopBackgroundAudio(getContext(this));
     if (this.hiddenAt > 0) {
-      const seconds: number = Math.max(0, Math.floor((Date.now() - this.hiddenAt) / 1000));
+      const seconds: number = Math.max(0, Math.floor((this.currentUptimeMs() - this.hiddenAt) / 1000));
+      const wasBackgroundMode: boolean = this.hiddenInBackgroundMode;
       this.hiddenAt = 0;
+      this.hiddenInBackgroundMode = false;
       if (!this.preparing && this.countdown === 0 && !this.showEnd && !this.ending) {
-        this.session.recordSwitch(seconds);
-        promptAction.showToast({ message: `刚才切出去 ${formatAway(seconds)}，这段不计入` });
-        if (!this.session.timerOnly) { this.startWatcher(); }
+        if (wasBackgroundMode) {
+          const finished: boolean = this.session.advanceBackground(seconds);
+          this.quality.reset();
+          this.mirror();
+          if (finished) {
+            this.finish();
+            return;
+          }
+          SoundPlayer.startNoise(getContext(this), this.whiteNoise);
+          if (!this.session.timerOnly) { this.startWatcher(); }
+        } else {
+          this.session.recordSwitch(seconds);
+          const message: string = `刚才切出去 ${formatAway(seconds)}，这段不计入`;
+          if (!this.bgFocusHintShown && seconds > 0) {
+            this.bgFocusHintShown = true;
+            this.bgFocusSwitchText = message;
+            this.showBgFocusHint = true;
+          } else {
+            promptAction.showToast({ message: message });
+          }
+          SoundPlayer.startNoise(getContext(this), this.whiteNoise);
+          if (!this.session.timerOnly) { this.startWatcher(); }
+        }
       }
       this.wake();
       this.syncWindow();
+    } else if (this.alive && this.countdown === 0 && !this.ending) {
+      SoundPlayer.startNoise(getContext(this), this.whiteNoise);
     }
   }
 
@@ -377,7 +436,7 @@ struct Focus {
       this.finish();
       return;
     }
-    if (this.phase === 'focus' && !this.showEnd && !this.dimmed &&
+    if (this.phase === 'focus' && !this.showEnd && !this.showBgFocusHint && !this.dimmed &&
       this.placementHint === '' && Date.now() - this.lastTouch >= 10000) {
       this.dimmed = true;
       this.syncWindow();
@@ -478,6 +537,8 @@ struct Focus {
       return;
     }
     this.ending = true;
+    FocusReminder.cancel();
+    SoundPlayer.stopBackgroundAudio(getContext(this));
     SoundPlayer.stopNoise();
     this.stopWatcher();
     router.back();
@@ -488,6 +549,8 @@ struct Focus {
       return;
     }
     this.ending = true;
+    FocusReminder.cancel();
+    SoundPlayer.stopBackgroundAudio(getContext(this));
     SoundPlayer.stopNoise();
     this.session.finalize();
     hilog.info(0x0000, 'Focus',
@@ -584,6 +647,39 @@ struct Focus {
           })
       }
       .width('100%').constraintSize({ maxWidth: this.wide ? DIALOG_MAX_WIDTH : (this.breakpoint === BREAKPOINT_SM ? '100%' : DIALOG_MAX_WIDTH) }).padding({ top: 28, bottom: 32, left: 24, right: 24 })
+      .backgroundColor($r('app.color.paper')).borderRadius({ topLeft: 28, topRight: 28 })
+    }.width('100%').height('100%')
+  }
+
+  @Builder
+  bgFocusHintSheet() {
+    Stack({ alignContent: Alignment.Bottom }) {
+      Column().width('100%').height('100%').backgroundColor('rgba(6,4,3,0.48)')
+        .onClick((): void => { this.showBgFocusHint = false; this.wake(); })
+      Column({ space: 14 }) {
+        Text(this.bgFocusSwitchText)
+          .fontSize(18).fontWeight(FontWeight.Medium).fontColor($r('app.color.ink')).textAlign(TextAlign.Center)
+        Text('习惯按电源键熄屏或切出查资料时继续计时？开启后锁屏也能安心专注。')
+          .fontSize(14).lineHeight(22).fontColor($r('app.color.muted')).textAlign(TextAlign.Center)
+        Button('开启后台与熄屏继续计时', { type: ButtonType.Capsule })
+          .width('100%').height(48).backgroundColor($r('app.color.ink'))
+          .fontColor($r('app.color.paper')).clickEffect({ level: ClickEffectLevel.LIGHT })
+          .onClick((): void => {
+            this.allowBackgroundFocus = true;
+            this.showBgFocusHint = false;
+            this.wake();
+            promptAction.showToast({ message: '已开启后台与熄屏继续计时' });
+          })
+        Button('保持严格防切屏', { type: ButtonType.Capsule })
+          .height(44).backgroundColor(Color.Transparent).fontColor($r('app.color.muted'))
+          .clickEffect({ level: ClickEffectLevel.LIGHT })
+          .onClick((): void => {
+            this.showBgFocusHint = false;
+            this.wake();
+          })
+      }
+      .width('100%').constraintSize({ maxWidth: this.wide ? DIALOG_MAX_WIDTH : (this.breakpoint === BREAKPOINT_SM ? '100%' : DIALOG_MAX_WIDTH) })
+      .padding({ top: 24, bottom: 28, left: 24, right: 24 })
       .backgroundColor($r('app.color.paper')).borderRadius({ topLeft: 28, topRight: 28 })
     }.width('100%').height('100%')
   }
@@ -941,6 +1037,9 @@ struct Focus {
         }
         if (this.showAway) {
           this.awaySheet()
+        }
+        if (this.showBgFocusHint && !this.showAway && !this.showEnd) {
+          this.bgFocusHintSheet()
         }
         if (this.showEnd) {
           this.endDialog()

@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
+  CoatRequirement,
   DEFAULT_LONG_TERM_HOURS,
   EARLY_SECOND_TAIL_HOURS,
   MAX_LEAVE_DAYS,
@@ -11,6 +12,8 @@ import {
   hoursToNextTail,
   leaveDaysEarned,
   minutesToGain,
+  nextCoatProgress,
+  nextTailProgress,
   segmentProgress,
   sessionCompanionNote,
   tailName,
@@ -103,4 +106,57 @@ test('formatHours formats minutes, whole hours, and mixed hours', () => {
   assert.equal(formatHours(0.5), '30 分钟');
   assert.equal(formatHours(2), '2 小时');
   assert.equal(formatHours(2.25), '2 小时 15 分');
+});
+
+test('nextTailProgress reports remaining minutes and max-tail completion', () => {
+  const first = nextTailProgress(0.5, DEFAULT_LONG_TERM_HOURS);
+  assert.equal(first.currentTails, 1);
+  assert.equal(first.isMaxTail, false);
+  assert.equal(first.nextTailName, '二尾');
+  assert.equal(first.remainingMinutes, 60);
+  assert.ok(first.summaryText.includes('二尾'));
+
+  const maxed = nextTailProgress(DEFAULT_LONG_TERM_HOURS, DEFAULT_LONG_TERM_HOURS);
+  assert.equal(maxed.currentTails, MAX_TAILS);
+  assert.equal(maxed.isMaxTail, true);
+  assert.equal(maxed.remainingMinutes, 0);
+  assert.equal(maxed.summaryText, '已修满九尾');
+
+  const safeNeg = nextTailProgress(-5, DEFAULT_LONG_TERM_HOURS);
+  assert.equal(safeNeg.currentTails, 1);
+  assert.equal(safeNeg.remainingMinutes, 90);
+});
+
+test('nextCoatProgress chooses closest unlock, ready-to-redeem stone coat, tail coat, and max state', () => {
+  const coats = [
+    new CoatRequirement('snow', '雪白', 0, 1),
+    new CoatRequirement('wisteria', '紫藤', 60, 1),
+    new CoatRequirement('bamboo', '竹青', 0, 2),
+  ];
+
+  // Stone coat closer than tail coat (20m vs 90m)
+  const stoneCloser = nextCoatProgress(coats, ['snow'], 1, 40, 0, DEFAULT_LONG_TERM_HOURS);
+  assert.equal(stoneCloser.isMaxCoat, false);
+  assert.equal(stoneCloser.coatKey, 'wisteria');
+  assert.equal(stoneCloser.isStoneCoat, true);
+  assert.equal(stoneCloser.stonesNeeded, 20);
+  assert.equal(stoneCloser.minutesNeeded, 20);
+
+  // Ready to redeem when enough stones
+  const ready = nextCoatProgress(coats, ['snow'], 1, 75, 0, DEFAULT_LONG_TERM_HOURS);
+  assert.equal(ready.coatKey, 'wisteria');
+  assert.equal(ready.stonesNeeded, 0);
+  assert.ok(ready.summaryText.includes('已够兑换'));
+
+  // Tail coat closer when stone coat costs more remaining minutes
+  const tailCloser = nextCoatProgress(coats, ['snow'], 1, 0, 1.25, DEFAULT_LONG_TERM_HOURS);
+  assert.equal(tailCloser.coatKey, 'bamboo');
+  assert.equal(tailCloser.isStoneCoat, false);
+  assert.equal(tailCloser.minutesNeeded, 15);
+  assert.ok(tailCloser.summaryText.includes('二尾'));
+
+  // All unlocked
+  const allUnlocked = nextCoatProgress(coats, ['snow', 'wisteria'], 2, 100, 10, DEFAULT_LONG_TERM_HOURS);
+  assert.equal(allUnlocked.isMaxCoat, true);
+  assert.equal(allUnlocked.summaryText, '8 款毛色已全部解锁');
 });

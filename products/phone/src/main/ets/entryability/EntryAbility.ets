@@ -19,7 +19,48 @@ export default class EntryAbility extends UIAbility {
   }
 
   private handleFocusWant(want: Want): void {
-    if (want.parameters?.['target'] === 'focus') {
+    const validSounds: string[] = ['off', 'rain', 'wind', 'stream', 'ocean', 'fire', 'brown'];
+    let shouldFocus: boolean = want.parameters?.['target'] === 'focus';
+
+    // 支持 App Linking (https://ningshen.drcn.agconnect.link/...) 与自定义深链 (ningshen://focus?minutes=25&sound=rain)
+    const uri: string = want.uri ?? '';
+    if (uri.startsWith('ningshen://focus') || uri.startsWith('https://ningshen.drcn.agconnect.link')) {
+      shouldFocus = true;
+      const queryIdx: number = uri.indexOf('?');
+      if (queryIdx >= 0) {
+        const pairs: string[] = uri.slice(queryIdx + 1).split('&');
+        for (let i: number = 0; i < pairs.length; i++) {
+          const kv: string[] = pairs[i].split('=');
+          const key: string = kv[0] ?? '';
+          const val: string = kv[1] ? decodeURIComponent(kv[1]) : '';
+          if (key === 'minutes') {
+            const mins: number = Math.round(Number(val));
+            if (Number.isFinite(mins) && mins >= 5 && mins <= 120) {
+              AppStorage.setOrCreate<number>('pomodoroMinutes', mins);
+            }
+          } else if (key === 'sound' && validSounds.indexOf(val) >= 0) {
+            AppStorage.setOrCreate<string>('whiteNoise', val);
+          }
+        }
+      }
+    }
+
+    // 支持意图框架 / 外部 Want 参数传入专注时长与白噪音
+    const paramMinutes: Object | undefined = want.parameters?.['minutes'];
+    if (typeof paramMinutes === 'number' && Number.isFinite(paramMinutes)) {
+      const mins: number = Math.round(paramMinutes);
+      if (mins >= 5 && mins <= 120) {
+        AppStorage.setOrCreate<number>('pomodoroMinutes', mins);
+        shouldFocus = true;
+      }
+    }
+    const paramSound: Object | undefined = want.parameters?.['sound'];
+    if (typeof paramSound === 'string' && validSounds.indexOf(paramSound) >= 0) {
+      AppStorage.setOrCreate<string>('whiteNoise', paramSound);
+      shouldFocus = true;
+    }
+
+    if (shouldFocus) {
       AppStorage.setOrCreate<boolean>('pendingFocus', true);
     }
   }
