@@ -187,7 +187,7 @@ struct Focus {
   }
 
   aboutToDisappear(): void {
-    FocusReminder.cancel();
+    FocusReminder.cancel(getContext(this));
     SoundPlayer.stopBackgroundAudio(getContext(this));
     SoundPlayer.stopNoise();
     this.alive = false;
@@ -242,7 +242,7 @@ struct Focus {
     applyStatusBar(getContext(this), true);
     this.visible = true;
     this.refreshCameraPermission();
-    FocusReminder.cancel();
+    FocusReminder.cancel(getContext(this));
     SoundPlayer.stopBackgroundAudio(getContext(this));
     if (this.hiddenAt > 0) {
       const seconds: number = Math.max(0, Math.floor((this.currentUptimeMs() - this.hiddenAt) / 1000));
@@ -549,7 +549,7 @@ struct Focus {
       return;
     }
     this.ending = true;
-    FocusReminder.cancel();
+    FocusReminder.cancel(getContext(this));
     SoundPlayer.stopBackgroundAudio(getContext(this));
     SoundPlayer.stopNoise();
     this.stopWatcher();
@@ -561,7 +561,7 @@ struct Focus {
       return;
     }
     this.ending = true;
-    FocusReminder.cancel();
+    FocusReminder.cancel(getContext(this));
     SoundPlayer.stopBackgroundAudio(getContext(this));
     SoundPlayer.stopNoise();
     this.session.finalize();

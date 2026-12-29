@@ -64,6 +64,8 @@ def main() -> int:
             "ohos.permission.CAMERA",
             "ohos.permission.KEEP_BACKGROUND_RUNNING",
             "ohos.permission.PUBLISH_AGENT_REMINDER",
+            "ohos.permission.READ_CALENDAR",
+            "ohos.permission.WRITE_CALENDAR",
             "ohos.permission.INTERNET",
         }
         missing_perms = sorted(required_perms - perms)

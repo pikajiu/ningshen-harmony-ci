@@ -40,6 +40,10 @@ export class StateKeys {
   static readonly REMINDER_TIME: string = 'reminderTime';
   /** 已发布的每日提醒 id；-1 表示没有 */
   static readonly REMINDER_ID: string = 'reminderId';
+  /** 日历兜底每日提醒事件 id；-1 表示没有 */
+  static readonly REMINDER_CALENDAR_EVENT_ID: string = 'reminderCalendarEventId';
+  /** 当前每日提醒后端：agent | calendar | '' */
+  static readonly REMINDER_BACKEND: string = 'reminderBackend';
   /** 走神提醒语气：温柔 | 严格 | 幽默 */
   static readonly REMINDER_TONE: string = 'reminderTone';
   /** 这一轮修行开始的日期（形如 2026-10-19），收入狐谱时用 */
@@ -68,6 +72,8 @@ export class StateKeys {
   static readonly BG_FOCUS_HINT_SHOWN: string = 'bgFocusHintShown';
   /** 当前预约的番茄到点代理提醒 id；-1 表示没有 */
   static readonly FOCUS_REMINDER_ID: string = 'focusReminderId';
+  /** 番茄到点日历兜底提醒事件 id；-1 表示没有 */
+  static readonly FOCUS_REMINDER_CALENDAR_EVENT_ID: string = 'focusReminderCalendarEventId';
   /** 首日完成第一轮专注的「初见纪念卡」是否已收下 */
   static readonly FIRST_CARD_CLAIMED: string = 'firstCardClaimed';
   /** 结算页「明日再聚」引导卡是否已手动收起 */
@@ -121,6 +127,8 @@ function applyDefaults(reset: boolean): void {
   defaultValue<boolean>(StateKeys.REMINDER_ENABLED, false, reset);
   defaultValue<string>(StateKeys.REMINDER_TIME, '19:30', reset);
   defaultValue<number>(StateKeys.REMINDER_ID, -1, reset);
+  defaultValue<number>(StateKeys.REMINDER_CALENDAR_EVENT_ID, -1, reset);
+  defaultValue<string>(StateKeys.REMINDER_BACKEND, '', reset);
   defaultValue<string>(StateKeys.REMINDER_TONE, '温柔', reset);
   defaultValue<string>(StateKeys.GOAL_START_DATE, '', reset);
   defaultValue<string>(StateKeys.LEAVE_DATES, '[]', reset);
@@ -135,6 +143,7 @@ function applyDefaults(reset: boolean): void {
   defaultValue<boolean>(StateKeys.ALLOW_BACKGROUND_FOCUS, false, reset);
   defaultValue<boolean>(StateKeys.BG_FOCUS_HINT_SHOWN, false, reset);
   defaultValue<number>(StateKeys.FOCUS_REMINDER_ID, -1, reset);
+  defaultValue<number>(StateKeys.FOCUS_REMINDER_CALENDAR_EVENT_ID, -1, reset);
   defaultValue<boolean>(StateKeys.FIRST_CARD_CLAIMED, false, reset);
   defaultValue<boolean>(StateKeys.RETENTION_HOOK_DISMISSED, false, reset);
   defaultValue<boolean>(StateKeys.COMPANION_CONSENTED, false, reset);

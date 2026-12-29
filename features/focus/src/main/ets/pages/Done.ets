@@ -280,6 +280,8 @@ struct Done {
         this.reminderError = '';
       } else if (res === ReminderResult.NOTIFY_OFF) {
         this.reminderError = '需要在系统设置里允许凝神发送通知';
+      } else if (res === ReminderResult.CALENDAR_OFF) {
+        this.reminderError = '需要在系统设置里允许凝神访问日历，才能开启每日提醒';
       } else {
         this.reminderError = '暂时无法开启提醒，可在「我的」里再试';
       }

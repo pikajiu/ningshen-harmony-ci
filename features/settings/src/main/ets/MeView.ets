@@ -145,9 +145,10 @@ export struct MeView {
         promptAction.showToast({ message: '清除未完成，请重试' });
         return;
       }
-      await DailyReminder.disable();
+      await DailyReminder.disable(getContext(this));
       if (AppStorage.get<boolean>(StateKeys.REMINDER_ENABLED) === true ||
-        (AppStorage.get<number>(StateKeys.REMINDER_ID) ?? -1) >= 0) {
+        (AppStorage.get<number>(StateKeys.REMINDER_ID) ?? -1) >= 0 ||
+        (AppStorage.get<number>(StateKeys.REMINDER_CALENDAR_EVENT_ID) ?? -1) >= 0) {
         promptAction.showToast({ message: '暂时无法关闭提醒，请稍后再试' });
         return;
       }
@@ -207,14 +208,18 @@ export struct MeView {
         await DailyReminder.reschedule(getContext(this), this.timeDraft) :
         await DailyReminder.enable(getContext(this), this.timeDraft);
       if (result !== ReminderResult.OK) {
-        promptAction.showToast({ message: result === ReminderResult.NOTIFY_OFF ?
-          '需要在系统设置里允许凝神发送通知' :
-          `提醒设置失败，请稍后再试（错误码 ${DailyReminder.lastErrorCode}）` });
+        let message: string = `提醒设置失败，请稍后再试（错误码 ${DailyReminder.lastErrorCode}）`;
+        if (result === ReminderResult.NOTIFY_OFF) {
+          message = '需要在系统设置里允许凝神发送通知';
+        } else if (result === ReminderResult.CALENDAR_OFF) {
+          message = '需要在系统设置里允许凝神访问日历，才能设置每日提醒';
+        }
+        promptAction.showToast({ message: message });
         this.savingReminder = false;
         return;
       }
     } else {
-      await DailyReminder.disable();
+      await DailyReminder.disable(getContext(this));
       if (this.reminderEnabled) {
         promptAction.showToast({ message: '暂时无法关闭提醒，请稍后再试' });
         this.savingReminder = false;

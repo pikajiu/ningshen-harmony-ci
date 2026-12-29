@@ -92,6 +92,24 @@
         "name": "ohos.permission.PUBLISH_AGENT_REMINDER"
       },
       {
+        // 代理提醒不可用时，通过系统日历写入与管理每日修行提醒
+        "name": "ohos.permission.READ_CALENDAR",
+        "reason": "$string:calendar_reason",
+        "usedScene": {
+          "abilities": ["EntryAbility"],
+          "when": "inuse"
+        }
+      },
+      {
+        // 代理提醒不可用时，通过系统日历写入与管理每日修行提醒
+        "name": "ohos.permission.WRITE_CALENDAR",
+        "reason": "$string:calendar_reason",
+        "usedScene": {
+          "abilities": ["EntryAbility"],
+          "when": "inuse"
+        }
+      },
+      {
         // 仅在用户主动同意并开启「案前同桌」联网共修功能后使用
         "name": "ohos.permission.INTERNET"
       }
