@@ -7,7 +7,7 @@ import { WidgetSync, Stones, StoneGain, StudyStore, DayTotal, DaySummary, leaveD
 import { StateKeys, todayKey } from '@ns/core';
 import { hilog } from '@kit.PerformanceAnalysisKit';
 import { power, systemDateTime } from '@kit.BasicServicesKit';
-import { applyStatusBar, Routes } from '@ns/core';
+import { applyStatusBar, Routes, openAppSettings } from '@ns/core';
 import { abilityAccessCtrl, common, PermissionRequestResult } from '@kit.AbilityKit';
 import { promptAction, router } from '@kit.ArkUI';
 import { window } from '@kit.ArkUI';
@@ -282,15 +282,8 @@ struct Focus {
   }
 
   private async openAppSettings(): Promise<void> {
-    try {
-      const context = getContext(this) as common.UIAbilityContext;
-      await context.startAbility({
-        bundleName: 'com.huawei.hmos.settings',
-        abilityName: 'com.huawei.hmos.settings.MainAbility',
-        uri: 'application_info_entry',
-        parameters: { pushParams: context.abilityInfo.bundleName }
-      });
-    } catch (e) {
+    const opened: boolean = await openAppSettings(getContext(this));
+    if (!opened) {
       promptAction.showToast({ message: '请到 设置 > 应用 > 凝神 打开相机权限' });
     }
   }

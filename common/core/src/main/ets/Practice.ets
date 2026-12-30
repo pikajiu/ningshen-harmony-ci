@@ -304,3 +304,34 @@ export function nextCoatProgress(
     summaryText: `距「${chosenTail.name}」毛色还差 ${formatHours(tailCoatMinutesNeeded / 60)}（修到${tailName(chosenTail.unlockTails)}）`
   };
 }
+
+export const MIN_SESSIONS_FOR_REVIEW_PROMPT: number = 3;
+
+export enum DonePromptKind {
+  NONE = 0,
+  REVIEW = 1,
+  COMPANION = 2
+}
+
+/** 结算页次级轻引导裁决：首次或不足 5 分钟不打扰；达标优先邀评，否则未配对时轻推案前同桌 */
+export function resolveDonePrompt(
+  completedSessions: number,
+  completedMinutes: number,
+  tailsAfter: number,
+  tailsBefore: number,
+  firstSession: boolean,
+  reviewDismissed: boolean,
+  companionPaired: boolean,
+  companionDismissed: boolean
+): DonePromptKind {
+  if (firstSession || completedMinutes < MIN_COUNTED_MINUTES) {
+    return DonePromptKind.NONE;
+  }
+  if (!reviewDismissed && (tailsAfter > tailsBefore || completedSessions >= MIN_SESSIONS_FOR_REVIEW_PROMPT)) {
+    return DonePromptKind.REVIEW;
+  }
+  if (!companionPaired && !companionDismissed) {
+    return DonePromptKind.COMPANION;
+  }
+  return DonePromptKind.NONE;
+}

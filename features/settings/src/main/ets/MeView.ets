@@ -9,7 +9,7 @@ import { StudyStore } from '@ns/data';
 import { FoxArchive } from '@ns/data';
 import router from '@ohos.router';
 import promptAction from '@ohos.promptAction';
-import { resetAppState, StateKeys, Routes, SoundPlayer } from '@ns/core';
+import { resetAppState, StateKeys, Routes, SoundPlayer, openAppSettings } from '@ns/core';
 
 import { DailyReminder, ReminderResult } from './DailyReminder';
 
@@ -60,6 +60,7 @@ export struct MeView {
   @State reminderDraft: boolean = false;
   @State timeDraft: string = '19:30';
   @State savingReminder: boolean = false;
+  @State reminderPermissionHint: string = '';
   @State editor: string = '';
   @State clearing: boolean = false;
   @State nameDraft: string = '';
@@ -84,6 +85,7 @@ export struct MeView {
     onWillDismiss: (action: DismissDialogAction): void => {
       if (!this.savingReminder) {
         this.editor = '';
+        this.reminderPermissionHint = '';
         action.dismiss();
       }
     }
@@ -117,6 +119,7 @@ export struct MeView {
     } else if (label === '每日提醒') {
       this.reminderDraft = this.reminderEnabled;
       this.timeDraft = this.reminderTime;
+      this.reminderPermissionHint = '';
       this.editor = 'reminder';
       this.editDialog.open();
     } else if (label === '专注后休息') {
@@ -211,13 +214,18 @@ export struct MeView {
         let message: string = `提醒设置失败，请稍后再试（错误码 ${DailyReminder.lastErrorCode}）`;
         if (result === ReminderResult.NOTIFY_OFF) {
           message = '需要在系统设置里允许凝神发送通知';
+          this.reminderPermissionHint = message;
         } else if (result === ReminderResult.CALENDAR_OFF) {
           message = '需要在系统设置里允许凝神访问日历，才能设置每日提醒';
+          this.reminderPermissionHint = message;
+        } else {
+          this.reminderPermissionHint = '';
         }
         promptAction.showToast({ message: message });
         this.savingReminder = false;
         return;
       }
+      this.reminderPermissionHint = '';
     } else {
       await DailyReminder.disable(getContext(this));
       if (this.reminderEnabled) {
@@ -225,6 +233,7 @@ export struct MeView {
         this.savingReminder = false;
         return;
       }
+      this.reminderPermissionHint = '';
       AppStorage.setOrCreate<string>(StateKeys.REMINDER_TIME, this.timeDraft);
     }
     this.savingReminder = false;
@@ -257,7 +266,7 @@ export struct MeView {
       Row({ space: 8 }) {
         Column({ space: 2 }) {
           Text('后台与熄屏继续计时').fontSize(15).fontColor($r('app.color.ink'))
-          Text('开启后，锁屏或切出查资料时继续计时；关闭则离开页面立即暂停').fontSize(12).fontColor($r('app.color.muted'))
+          Text('开启后，锁屏或切出查资料时继续计时；无白噪音熄屏时建议开启通知或日历权限以保障到点提醒').fontSize(12).fontColor($r('app.color.muted'))
         }.alignItems(HorizontalAlign.Start).layoutWeight(1)
         Text(this.allowBackgroundFocus ? '开' : '关').fontSize(14).fontColor($r('app.color.muted'))
         Toggle({ type: ToggleType.Switch, isOn: this.allowBackgroundFocus })
@@ -328,7 +337,10 @@ export struct MeView {
             .selectedColor($r('app.color.ink')).switchPointColor($r('app.color.card'))
             .constraintSize({ minWidth: 56, minHeight: 56 })
             .accessibilityText('每日提醒开关')
-            .onChange((value: boolean) => { this.reminderDraft = value; })
+            .onChange((value: boolean) => {
+              this.reminderDraft = value;
+              this.reminderPermissionHint = '';
+            })
         }.width('100%').constraintSize({ minHeight: 56 }).enabled(!this.savingReminder)
         Row() {
           Text('提醒时间').fontSize(15).fontColor($r('app.color.ink')).layoutWeight(1)
@@ -337,6 +349,29 @@ export struct MeView {
           .accessibilityText(`提醒时间，${this.timeDraft}`)
           .enabled(!this.savingReminder)
           .onClick(() => { this.pickReminderTime(); })
+        if (this.reminderPermissionHint.length > 0) {
+          Column({ space: 4 }) {
+            Text(this.reminderPermissionHint)
+              .fontSize(12)
+              .lineHeight(18)
+              .fontColor($r('app.color.cinnabar_text'))
+            Text('前往系统设置开启权限 ›')
+              .fontSize(13)
+              .fontColor($r('app.color.stone_text'))
+              .constraintSize({ minHeight: 48 })
+              .accessibilityText('前往系统设置开启通知或日历权限')
+              .clickEffect({ level: ClickEffectLevel.LIGHT })
+              .onClick((): void => {
+                openAppSettings(getContext(this)).then((opened: boolean): void => {
+                  if (!opened) {
+                    promptAction.showToast({ message: '请到 设置 > 应用 > 凝神 开启通知或日历权限' });
+                  }
+                }).catch((): void => {
+                  promptAction.showToast({ message: '请到 设置 > 应用 > 凝神 开启通知或日历权限' });
+                });
+              })
+          }.width('100%').alignItems(HorizontalAlign.Start)
+        }
       } else {
         Row({ space: 16 }) {
           Button('−').width(48).height(48).fontColor($r('app.color.ink'))
@@ -353,7 +388,13 @@ export struct MeView {
       Row({ space: 12 }) {
         Button('取消').layoutWeight(1).height(56).enabled(!this.savingReminder).backgroundColor($r('app.color.card_soft'))
           .fontColor($r('app.color.ink')).clickEffect({ level: ClickEffectLevel.LIGHT })
-          .onClick(() => { if (!this.savingReminder && !this.clearing) { this.editDialog.close(); this.editor = ''; } })
+          .onClick(() => {
+            if (!this.savingReminder && !this.clearing) {
+              this.editDialog.close();
+              this.editor = '';
+              this.reminderPermissionHint = '';
+            }
+          })
         Button('保存').layoutWeight(1).height(56).enabled(!this.savingReminder).backgroundColor($r('app.color.ink'))
           .fontColor($r('app.color.on_ink')).clickEffect({ level: ClickEffectLevel.LIGHT })
           .onClick(() => {

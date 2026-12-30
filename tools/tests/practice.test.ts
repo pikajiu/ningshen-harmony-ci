@@ -3,9 +3,11 @@ import assert from 'node:assert/strict';
 import {
   CoatRequirement,
   DEFAULT_LONG_TERM_HOURS,
+  DonePromptKind,
   EARLY_SECOND_TAIL_HOURS,
   MAX_LEAVE_DAYS,
   MAX_TAILS,
+  MIN_SESSIONS_FOR_REVIEW_PROMPT,
   clampTails,
   formatHours,
   foxTouchLine,
@@ -14,6 +16,7 @@ import {
   minutesToGain,
   nextCoatProgress,
   nextTailProgress,
+  resolveDonePrompt,
   segmentProgress,
   sessionCompanionNote,
   tailName,
@@ -159,4 +162,23 @@ test('nextCoatProgress chooses closest unlock, ready-to-redeem stone coat, tail 
   const allUnlocked = nextCoatProgress(coats, ['snow', 'wisteria'], 2, 100, 10, DEFAULT_LONG_TERM_HOURS);
   assert.equal(allUnlocked.isMaxCoat, true);
   assert.equal(allUnlocked.summaryText, '8 款毛色已全部解锁');
+});
+
+test('resolveDonePrompt selects NONE, REVIEW, and COMPANION without interrupting first or short sessions', () => {
+  assert.equal(MIN_SESSIONS_FOR_REVIEW_PROMPT, 3);
+  // First session never triggers secondary review/companion prompt
+  assert.equal(resolveDonePrompt(5, 25, 2, 1, true, false, false, false), DonePromptKind.NONE);
+  // Short session (< 5 min) never triggers prompt
+  assert.equal(resolveDonePrompt(5, 4, 1, 1, false, false, false, false), DonePromptKind.NONE);
+  // Before 3rd session and without new tail, unpaired user sees subtle companion card
+  assert.equal(resolveDonePrompt(2, 25, 1, 1, false, false, false, false), DonePromptKind.COMPANION);
+  // At >= 3 sessions, review takes priority over companion
+  assert.equal(resolveDonePrompt(3, 25, 1, 1, false, false, false, false), DonePromptKind.REVIEW);
+  // New tail also triggers review before 3rd session
+  assert.equal(resolveDonePrompt(2, 25, 2, 1, false, false, false, false), DonePromptKind.REVIEW);
+  // After review dismissed, unpaired user sees companion prompt
+  assert.equal(resolveDonePrompt(3, 25, 1, 1, false, true, false, false), DonePromptKind.COMPANION);
+  // Paired or companion dismissed suppresses companion prompt
+  assert.equal(resolveDonePrompt(3, 25, 1, 1, false, true, true, false), DonePromptKind.NONE);
+  assert.equal(resolveDonePrompt(3, 25, 1, 1, false, true, false, true), DonePromptKind.NONE);
 });

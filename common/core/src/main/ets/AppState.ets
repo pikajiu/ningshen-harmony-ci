@@ -78,6 +78,10 @@ export class StateKeys {
   static readonly FIRST_CARD_CLAIMED: string = 'firstCardClaimed';
   /** 结算页「明日再聚」引导卡是否已手动收起 */
   static readonly RETENTION_HOOK_DISMISSED: string = 'retentionHookDismissed';
+  /** 结算页轻量评价引导是否已处理或忽略 */
+  static readonly REVIEW_PROMPT_DISMISSED: string = 'reviewPromptDismissed';
+  /** 结算页轻量「案前同桌」邀请引导是否已处理或忽略 */
+  static readonly COMPANION_DONE_DISMISSED: string = 'companionDoneDismissed';
   /** 联网共修（案前同桌）展示态镜像，默认离线不发请求 */
   static readonly COMPANION_CONSENTED: string = 'companionConsented';
   static readonly COMPANION_PAIRED: string = 'companionPaired';
@@ -146,6 +150,8 @@ function applyDefaults(reset: boolean): void {
   defaultValue<number>(StateKeys.FOCUS_REMINDER_CALENDAR_EVENT_ID, -1, reset);
   defaultValue<boolean>(StateKeys.FIRST_CARD_CLAIMED, false, reset);
   defaultValue<boolean>(StateKeys.RETENTION_HOOK_DISMISSED, false, reset);
+  defaultValue<boolean>(StateKeys.REVIEW_PROMPT_DISMISSED, false, reset);
+  defaultValue<boolean>(StateKeys.COMPANION_DONE_DISMISSED, false, reset);
   defaultValue<boolean>(StateKeys.COMPANION_CONSENTED, false, reset);
   defaultValue<boolean>(StateKeys.COMPANION_PAIRED, false, reset);
   defaultValue<string>(StateKeys.COMPANION_ORIGIN, '', reset);

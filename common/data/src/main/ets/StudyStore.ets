@@ -244,6 +244,24 @@ export class StudyStore {
     return 0;
   }
 
+  static async sessionCount(): Promise<number> {
+    let rows: relationalStore.ResultSet | undefined = undefined;
+    try {
+      const store: relationalStore.RdbStore | undefined = await StudyStore.ready();
+      if (store !== undefined) {
+        rows = await store.querySql('SELECT COUNT(*) AS cnt FROM study_session WHERE minutes >= ?', [5]);
+        if (rows.goToFirstRow()) {
+          return rows.getLong(rows.getColumnIndex('cnt'));
+        }
+      }
+    } catch (e) {
+      StudyStore.log('读取专注轮数失败', e);
+    } finally {
+      StudyStore.close(rows);
+    }
+    return 0;
+  }
+
   static async lastStudiedDay(today: string): Promise<string> {
     let rows: relationalStore.ResultSet | undefined = undefined;
     try {

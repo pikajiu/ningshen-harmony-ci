@@ -70,19 +70,23 @@ export struct HomeView {
 
   @Builder
   companionCapsule() {
-    Row({ space: 6 }) {
-      Text(this.companionCapsuleText())
-        .fontSize(12)
-        .fontColor($r('app.color.ink'))
-        .maxLines(1)
-      Text('›')
-        .fontSize(13)
-        .fontColor($r('app.color.muted'))
+    Row() {
+      Row({ space: 6 }) {
+        Text(this.companionCapsuleText())
+          .fontSize(12)
+          .fontColor($r('app.color.ink'))
+          .maxLines(1)
+        Text('›')
+          .fontSize(13)
+          .fontColor($r('app.color.muted'))
+      }
+        .height(34)
+        .padding({ left: 12, right: 10 })
+        .borderRadius(17)
+        .backgroundColor($r('app.color.card_soft'))
     }
-      .height(34)
-      .padding({ left: 12, right: 10 })
-      .borderRadius(17)
-      .backgroundColor($r('app.color.card_soft'))
+      .constraintSize({ minHeight: 48 })
+      .alignItems(VerticalAlign.Center)
       .clickEffect({ level: ClickEffectLevel.LIGHT })
       .accessibilityText(this.companionCapsuleText())
       .onClick((): void => {

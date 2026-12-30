@@ -1,12 +1,12 @@
 import { WIDE_LAYOUT_KEY, TALL_LAYOUT_KEY } from '@ns/core';
 import { LineIcon } from '@ns/uikit';
 import { CONTENT_MAX_WIDTH } from '@ns/uikit';
-import { applyStatusBar, Routes } from '@ns/core';
+import { applyStatusBar, Routes, openAppSettings, openAppGalleryReview } from '@ns/core';
 import { curves, promptAction, router } from '@kit.ArkUI';
 import { AningFox, DecorItem, COATS, CUSHIONS, ORNAMENTS } from '@ns/uikit';
 import { Haptics } from '@ns/core';
 import { segmentProgress, tailThresholds, tailName, sessionCompanionNote } from '@ns/core';
-import { CoatRequirement, NextTailProgress, NextCoatProgress, nextTailProgress, nextCoatProgress } from '@ns/core';
+import { CoatRequirement, NextTailProgress, NextCoatProgress, nextTailProgress, nextCoatProgress, DonePromptKind, resolveDonePrompt } from '@ns/core';
 import { DailyReminder, ReminderResult } from '@ns/core';
 import { SessionResult, loadLastSession } from '@ns/core';
 import { LeaveBook, leaveDates, Stones, unlockedTails } from '@ns/data';
@@ -38,10 +38,14 @@ struct Done {
 
   @StorageProp('breakMinutes') breakMinutes: number = 5;
   @StorageLink(StateKeys.RETENTION_HOOK_DISMISSED) retentionHookDismissed: boolean = false;
+  @StorageLink(StateKeys.REVIEW_PROMPT_DISMISSED) reviewPromptDismissed: boolean = false;
+  @StorageLink(StateKeys.COMPANION_DONE_DISMISSED) companionDoneDismissed: boolean = false;
+  @StorageProp(StateKeys.COMPANION_PAIRED) companionPaired: boolean = false;
   @StorageProp(StateKeys.REMINDER_ENABLED) reminderEnabled: boolean = false;
   @StorageProp(StateKeys.REMINDER_TIME) reminderTime: string = '19:30';
   @StorageProp(StateKeys.FOX_NAME) foxName: string = '阿凝';
   @State result: SessionResult | undefined = undefined;
+  @State completedSessions: number = 0;
   @State stoneBalance: number = 0;
   @State stoneHint: string = '';
   @State nextTailSummary: string = '';
@@ -50,6 +54,7 @@ struct Done {
   @State enablingReminder: boolean = false;
   @State reminderActivatedHere: boolean = false;
   @State reminderError: string = '';
+  @State reminderPermissionBlocked: boolean = false;
   @State widgetGuideExpanded: boolean = false;
   @State countedMinutes: number = 0;
   @State progress: number = 0;
@@ -125,6 +130,13 @@ struct Done {
       }
     }).catch((e: Object): void => {
       hilog.error(0x0000, 'StudyStore', '结算记录失败：%{public}s', String(e));
+    });
+    sessionRecording.then((): Promise<number> => StudyStore.sessionCount()).then((count: number): void => {
+      if (this.active) {
+        this.completedSessions = count;
+      }
+    }).catch((e: Object): void => {
+      hilog.error(0x0000, 'StudyStore', '读取专注轮数失败：%{public}s', String(e));
     });
     const started: number = Date.now();
     this.countTimer = setInterval(() => {
@@ -270,6 +282,7 @@ struct Done {
     }
     this.enablingReminder = true;
     this.reminderError = '';
+    this.reminderPermissionBlocked = false;
     DailyReminder.enable(getContext(this), this.defaultReminderTime).then((res: ReminderResult): void => {
       if (!this.active) {
         return;
@@ -278,12 +291,16 @@ struct Done {
       if (res === ReminderResult.OK) {
         this.reminderActivatedHere = true;
         this.reminderError = '';
+        this.reminderPermissionBlocked = false;
       } else if (res === ReminderResult.NOTIFY_OFF) {
         this.reminderError = '需要在系统设置里允许凝神发送通知';
+        this.reminderPermissionBlocked = true;
       } else if (res === ReminderResult.CALENDAR_OFF) {
         this.reminderError = '需要在系统设置里允许凝神访问日历，才能开启每日提醒';
+        this.reminderPermissionBlocked = true;
       } else {
         this.reminderError = '暂时无法开启提醒，可在「我的」里再试';
+        this.reminderPermissionBlocked = false;
       }
     }).catch((e: Object): void => {
       hilog.error(0x0000, 'Focus', '开启每日提醒失败：%{public}s', String(e));
@@ -292,7 +309,131 @@ struct Done {
       }
       this.enablingReminder = false;
       this.reminderError = '暂时无法开启提醒，可在「我的」里再试';
+      this.reminderPermissionBlocked = false;
     });
+  }
+
+  private secondaryPromptKind(): DonePromptKind {
+    const result: SessionResult | undefined = this.result;
+    if (result === undefined) {
+      return DonePromptKind.NONE;
+    }
+    return resolveDonePrompt(
+      this.completedSessions,
+      result.minutes,
+      result.tailsAfter,
+      result.tailsBefore,
+      result.firstSession === true,
+      this.reviewPromptDismissed,
+      this.companionPaired,
+      this.companionDoneDismissed
+    );
+  }
+
+  private openReminderSettings(): void {
+    openAppSettings(getContext(this)).then((opened: boolean): void => {
+      if (!opened) {
+        promptAction.showToast({ message: '请到 设置 > 应用 > 凝神 开启通知或日历权限' });
+      }
+    }).catch((): void => {
+      promptAction.showToast({ message: '请到 设置 > 应用 > 凝神 开启通知或日历权限' });
+    });
+  }
+
+  @Builder
+  secondaryPromptCard(): void {
+    if (this.secondaryPromptKind() === DonePromptKind.REVIEW) {
+      Column({ space: 10 }) {
+        Text('觉得阿凝陪得还稳吗？')
+          .fontSize(15)
+          .fontWeight(FontWeight.Medium)
+          .fontColor($r('app.color.ink'))
+        Text('若这几轮静坐帮到了你，欢迎去华为应用市场留一句真实评价，让更多安静备考的伙伴找到这里。')
+          .fontSize(13)
+          .lineHeight(20)
+          .fontColor($r('app.color.muted'))
+        Row({ space: 10 }) {
+          Button('以后再说', { type: ButtonType.Capsule })
+            .layoutWeight(1)
+            .constraintSize({ minHeight: 48 })
+            .backgroundColor($r('app.color.paper'))
+            .fontColor($r('app.color.muted'))
+            .fontSize(14)
+            .clickEffect({ level: ClickEffectLevel.LIGHT })
+            .onClick((): void => {
+              this.reviewPromptDismissed = true;
+            })
+          Button('去留一句评价', { type: ButtonType.Capsule })
+            .layoutWeight(1)
+            .constraintSize({ minHeight: 48 })
+            .backgroundColor($r('app.color.ink'))
+            .fontColor($r('app.color.on_ink'))
+            .fontSize(14)
+            .clickEffect({ level: ClickEffectLevel.LIGHT })
+            .onClick((): void => {
+              this.reviewPromptDismissed = true;
+              openAppGalleryReview(getContext(this)).then((opened: boolean): void => {
+                if (!opened) {
+                  promptAction.showToast({ message: '可在华为应用市场搜索「凝神」留下评价' });
+                }
+              }).catch((): void => {
+                promptAction.showToast({ message: '可在华为应用市场搜索「凝神」留下评价' });
+              });
+            })
+        }.width('100%')
+      }
+      .width('100%')
+      .padding({ top: 14, bottom: 16, left: 20, right: 20 })
+      .backgroundColor($r('app.color.card'))
+      .border({ width: 1, color: $r('app.color.line') })
+      .borderRadius(this.wide || this.tall ? 24 : 20)
+      .margin({ top: 10 })
+      .alignItems(HorizontalAlign.Start)
+    } else if (this.secondaryPromptKind() === DonePromptKind.COMPANION) {
+      Column({ space: 10 }) {
+        Text('案前同桌 · 邀熟人并坐')
+          .fontSize(15)
+          .fontWeight(FontWeight.Medium)
+          .fontColor($r('app.color.ink'))
+        Text('和同考或同行的朋友安静共修，彼此只见专注状态，不聊天不打扰。')
+          .fontSize(13)
+          .lineHeight(20)
+          .fontColor($r('app.color.muted'))
+        Row({ space: 10 }) {
+          Button('暂不需要', { type: ButtonType.Capsule })
+            .layoutWeight(1)
+            .constraintSize({ minHeight: 48 })
+            .backgroundColor($r('app.color.paper'))
+            .fontColor($r('app.color.muted'))
+            .fontSize(14)
+            .clickEffect({ level: ClickEffectLevel.LIGHT })
+            .onClick((): void => {
+              this.companionDoneDismissed = true;
+            })
+          Button('去看看', { type: ButtonType.Capsule })
+            .layoutWeight(1)
+            .constraintSize({ minHeight: 48 })
+            .backgroundColor($r('app.color.card_soft'))
+            .fontColor($r('app.color.ink'))
+            .fontSize(14)
+            .border({ width: 1, color: $r('app.color.control_outline') })
+            .clickEffect({ level: ClickEffectLevel.LIGHT })
+            .onClick((): void => {
+              this.companionDoneDismissed = true;
+              router.pushNamedRoute({ name: Routes.COMPANION }).catch((e: Object): void => {
+                hilog.error(0x0000, 'Focus', '打开案前同桌失败：%{public}s', String(e));
+              });
+            })
+        }.width('100%')
+      }
+      .width('100%')
+      .padding({ top: 14, bottom: 16, left: 20, right: 20 })
+      .backgroundColor($r('app.color.card'))
+      .border({ width: 1, color: $r('app.color.line') })
+      .borderRadius(this.wide || this.tall ? 24 : 20)
+      .margin({ top: 10 })
+      .alignItems(HorizontalAlign.Start)
+    }
   }
 
   @Builder
@@ -372,6 +513,17 @@ struct Done {
               .fontSize(12)
               .lineHeight(18)
               .fontColor($r('app.color.cinnabar_text'))
+            if (this.reminderPermissionBlocked) {
+              Text('前往系统设置开启 ›')
+                .fontSize(13)
+                .fontColor($r('app.color.stone_text'))
+                .constraintSize({ minHeight: 48 })
+                .accessibilityText('前往系统设置开启通知或日历权限')
+                .clickEffect({ level: ClickEffectLevel.LIGHT })
+                .onClick((): void => {
+                  this.openReminderSettings();
+                })
+            }
           }
         }.width('100%').alignItems(HorizontalAlign.Start)
       }
@@ -639,6 +791,9 @@ struct Done {
             if (this.shouldShowRetentionHook()) {
               this.retentionHookCard()
             }
+            if (this.secondaryPromptKind() !== DonePromptKind.NONE) {
+              this.secondaryPromptCard()
+            }
               if (this.breakMinutes > 0) {
                 Button(`休息 ${this.breakMinutes} 分钟`).width('100%').height(60).margin({ top: 16 })
                   .backgroundColor($r('app.color.ink')).fontColor($r('app.color.on_ink'))
@@ -738,6 +893,9 @@ struct Done {
             if (this.shouldShowRetentionHook()) {
               this.retentionHookCard()
             }
+            if (this.secondaryPromptKind() !== DonePromptKind.NONE) {
+              this.secondaryPromptCard()
+            }
               Row({ space: 14 }) {
               if (this.breakMinutes > 0) {
                 Button(`休息 ${this.breakMinutes} 分钟`).layoutWeight(1).height(60).margin({ top: 6 })
@@ -830,6 +988,9 @@ struct Done {
               }
               if (this.shouldShowRetentionHook()) {
                 this.retentionHookCard()
+              }
+              if (this.secondaryPromptKind() !== DonePromptKind.NONE) {
+                this.secondaryPromptCard()
               }
               Blank().height(12).layoutWeight(1)
               Button(this.primaryActionLabel(), { type: ButtonType.Capsule })
