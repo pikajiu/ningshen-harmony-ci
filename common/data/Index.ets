@@ -8,6 +8,7 @@ export { WidgetSync } from './src/main/ets/WidgetSync';
 export { Stones, StoneGain } from './src/main/ets/Stones';
 export {
   COMPANION_POLICY_VERSION,
+  DEFAULT_COMPANION_ORIGIN,
   PRESENCE_TTL_MS,
   HEARTBEAT_INTERVAL_MS,
   VALID_COMPANION_COATS,
@@ -52,6 +53,8 @@ export {
 export {
   normalizeCompanionOrigin,
   isValidCompanionOrigin,
+  resolveCompanionOrigin,
+  canEditCompanionOrigin,
   assertCompanionConsent,
   sanitizeCompanionCoat,
   sanitizeCompanionTails,

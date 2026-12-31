@@ -1,8 +1,17 @@
 import preferences from '@ohos.data.preferences';
 import { common } from '@kit.AbilityKit';
 import { StateKeys } from '@ns/core';
-import { CompanionStoredState, createEmptyCompanionState } from './CompanionModels';
-import { isPartnerPresenceStale, sanitizeCompanionCoat, sanitizeCompanionTails } from './CompanionProtocol';
+import {
+  CompanionStoredState,
+  DEFAULT_COMPANION_ORIGIN,
+  createEmptyCompanionState
+} from './CompanionModels';
+import {
+  isPartnerPresenceStale,
+  resolveCompanionOrigin,
+  sanitizeCompanionCoat,
+  sanitizeCompanionTails
+} from './CompanionProtocol';
 
 const STORE_NAME: string = 'companion';
 
@@ -26,7 +35,7 @@ export class CompanionStore {
     const state: CompanionStoredState = {
       token: store.getSync('token', '') as string,
       consentedPolicyVersion: store.getSync('consentedPolicyVersion', '') as string,
-      origin: store.getSync('origin', '') as string,
+      origin: resolveCompanionOrigin(store.getSync('origin', '') as string, DEFAULT_COMPANION_ORIGIN),
       userId: store.getSync('userId', '') as string,
       nickname: store.getSync('nickname', '') as string,
       paired: store.getSync('paired', false) as boolean,

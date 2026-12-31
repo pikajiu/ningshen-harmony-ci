@@ -4,6 +4,7 @@
  */
 
 export const COMPANION_POLICY_VERSION: string = '2026-12-v1';
+export const DEFAULT_COMPANION_ORIGIN: string = '';
 export const PRESENCE_TTL_MS: number = 120000;
 export const HEARTBEAT_INTERVAL_MS: number = 30000;
 
@@ -266,7 +267,7 @@ export function createEmptyCompanionState(): CompanionStoredState {
   const empty: CompanionStoredState = {
     token: '',
     consentedPolicyVersion: '',
-    origin: '',
+    origin: DEFAULT_COMPANION_ORIGIN,
     userId: '',
     nickname: '',
     paired: false,

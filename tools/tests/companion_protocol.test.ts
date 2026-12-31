@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   COMPANION_POLICY_VERSION,
+  DEFAULT_COMPANION_ORIGIN,
   PRESENCE_TTL_MS,
   CompanionApiError,
   CompanionHttpRequest,
@@ -15,6 +16,7 @@ import {
   buildProfilePayload,
   buildReportPayload,
   buildWeeklyRoundPayload,
+  canEditCompanionOrigin,
   effectivePartnerState,
   formatCompanionElapsed,
   formatUpdatedAgo,
@@ -23,7 +25,8 @@ import {
   isValidCompanionOrigin,
   isValidInviteCode,
   mapCompanionError,
-  parseCompanionDeepLink
+  parseCompanionDeepLink,
+  resolveCompanionOrigin
 } from '../../common/data/src/main/ets/CompanionProtocol.ets';
 
 test('companion origin validation enforces HTTPS unless localhost explicitly allowed', () => {
@@ -132,4 +135,24 @@ test('transport contract keeps consent hard-gate verified against mock transport
   });
   assert.equal(res.status, 200);
   assert.equal(sentCount, 1);
+});
+
+test('resolveCompanionOrigin and canEditCompanionOrigin lock production origin when default is configured', () => {
+  assert.equal(DEFAULT_COMPANION_ORIGIN, '');
+  assert.equal(canEditCompanionOrigin(''), true);
+  assert.equal(canEditCompanionOrigin('http://insecure.example.com'), true);
+  assert.equal(canEditCompanionOrigin('https://companion.ningshenapp.top'), false);
+
+  assert.equal(
+    resolveCompanionOrigin('https://beta.example.com/', ''),
+    'https://beta.example.com'
+  );
+  assert.equal(
+    resolveCompanionOrigin('https://attacker.example.com', 'https://companion.ningshenapp.top/'),
+    'https://companion.ningshenapp.top'
+  );
+  assert.equal(
+    resolveCompanionOrigin('https://beta.example.com', 'http://insecure.example.com'),
+    'https://beta.example.com'
+  );
 });

@@ -10,6 +10,7 @@ import {
 } from '@ns/core';
 import {
   COMPANION_POLICY_VERSION,
+  DEFAULT_COMPANION_ORIGIN,
   VALID_INTERACTION_MODES,
   VALID_INTERACTION_TYPES,
   VALID_REPORT_REASONS,
@@ -26,6 +27,7 @@ import {
   CompanionStore,
   CompanionSync,
   WidgetSync,
+  canEditCompanionOrigin,
   effectivePartnerState,
   formatUpdatedAgo,
   interactionLabel,
@@ -33,9 +35,9 @@ import {
   isValidCompanionOrigin,
   isValidInviteCode,
   mapCompanionError,
-  normalizeCompanionOrigin,
   partnerStateLabel,
   reportReasonLabel,
+  resolveCompanionOrigin,
   sanitizeCompanionCoat,
   sanitizeCompanionTails
 } from '@ns/data';
@@ -187,9 +189,11 @@ struct CompanionPage {
 
   private async handleAgreeAndSignIn(): Promise<void> {
     if (this.loading) { return; }
-    const origin: string = normalizeCompanionOrigin(this.originInput);
+    const origin: string = resolveCompanionOrigin(this.originInput, DEFAULT_COMPANION_ORIGIN);
     if (!isValidCompanionOrigin(origin, false)) {
-      this.showOriginEditor = true;
+      if (canEditCompanionOrigin(DEFAULT_COMPANION_ORIGIN)) {
+        this.showOriginEditor = true;
+      }
       this.statusTip = '请先填写有效的 HTTPS 共修服务地址';
       promptAction.showToast({ message: this.statusTip });
       return;
@@ -540,13 +544,20 @@ struct CompanionPage {
           Text('· 随时可关闭共享、退出空间或一键注销全部联网数据').fontSize(13).fontColor($r('app.color.ink'))
         }.width('100%').padding(14).borderRadius(14).backgroundColor($r('app.color.card_soft'))
 
-        Text('仅用于内测：服务地址设置')
-          .fontSize(12).fontColor($r('app.color.muted'))
-          .onClick((): void => { this.showOriginEditor = !this.showOriginEditor; })
-        if (this.showOriginEditor) {
-          TextInput({ placeholder: 'https://companion.example.com', text: this.originInput })
-            .height(48).borderRadius(12).backgroundColor($r('app.color.card_soft'))
-            .onChange((val: string): void => { this.originInput = val; })
+        if (canEditCompanionOrigin(DEFAULT_COMPANION_ORIGIN)) {
+          Row() {
+            Text('仅用于内测：服务地址设置')
+              .fontSize(12).fontColor($r('app.color.muted'))
+          }
+            .constraintSize({ minHeight: 48 })
+            .alignItems(VerticalAlign.Center)
+            .accessibilityText('仅用于内测：服务地址设置')
+            .onClick((): void => { this.showOriginEditor = !this.showOriginEditor; })
+          if (this.showOriginEditor) {
+            TextInput({ placeholder: 'https://companion.example.com', text: this.originInput })
+              .height(48).borderRadius(12).backgroundColor($r('app.color.card_soft'))
+              .onChange((val: string): void => { this.originInput = val; })
+          }
         }
 
         if (this.statusTip.length > 0) {

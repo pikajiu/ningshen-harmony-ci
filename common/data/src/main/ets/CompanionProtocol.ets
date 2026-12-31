@@ -1,5 +1,6 @@
 import {
   COMPANION_POLICY_VERSION,
+  DEFAULT_COMPANION_ORIGIN,
   PRESENCE_TTL_MS,
   VALID_COMPANION_COATS,
   VALID_INTERACTION_MODES,
@@ -36,6 +37,21 @@ export function isValidCompanionOrigin(origin: string, allowLocalhost: boolean):
     return true;
   }
   return false;
+}
+
+export function resolveCompanionOrigin(
+  storedOrigin: string,
+  defaultOrigin: string = DEFAULT_COMPANION_ORIGIN
+): string {
+  const normalizedDefault: string = normalizeCompanionOrigin(defaultOrigin);
+  if (normalizedDefault.length > 0 && isValidCompanionOrigin(normalizedDefault, false)) {
+    return normalizedDefault;
+  }
+  return normalizeCompanionOrigin(storedOrigin);
+}
+
+export function canEditCompanionOrigin(defaultOrigin: string = DEFAULT_COMPANION_ORIGIN): boolean {
+  return !isValidCompanionOrigin(defaultOrigin, false);
 }
 
 export function assertCompanionConsent(consentedPolicyVersion: string): void {
