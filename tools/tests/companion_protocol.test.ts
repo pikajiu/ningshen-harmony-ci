@@ -138,7 +138,8 @@ test('transport contract keeps consent hard-gate verified against mock transport
 });
 
 test('resolveCompanionOrigin and canEditCompanionOrigin lock production origin when default is configured', () => {
-  assert.equal(DEFAULT_COMPANION_ORIGIN, '');
+  assert.equal(DEFAULT_COMPANION_ORIGIN, 'https://companion.ningshenapp.top');
+  assert.equal(canEditCompanionOrigin(DEFAULT_COMPANION_ORIGIN), false);
   assert.equal(canEditCompanionOrigin(''), true);
   assert.equal(canEditCompanionOrigin('http://insecure.example.com'), true);
   assert.equal(canEditCompanionOrigin('https://companion.ningshenapp.top'), false);
