@@ -1,4 +1,4 @@
-import { WIDE_LAYOUT_KEY, TALL_LAYOUT_KEY } from '@ns/core';
+import { WIDE_LAYOUT_KEY, TALL_LAYOUT_KEY, isTablet } from '@ns/core';
 import { CONTENT_MAX_WIDTH, LineIcon } from '@ns/uikit';
 import { promptAction, router } from '@kit.ArkUI';
 import { AningFox } from '@ns/uikit';
@@ -525,14 +525,17 @@ export struct HomeView {
               Text(this.dateText()).fontSize(15).letterSpacing(1).fontColor($r('app.color.muted'))
               Text(this.greeting()).fontSize(36).fontWeight(FontWeight.Bold).letterSpacing(2).fontColor($r('app.color.ink'))
             }.alignItems(HorizontalAlign.Start)
-            Button({ type: ButtonType.Capsule }) {
-              Row({ space: 8 }) {
-                LineIcon({ d: 'M3 10 V14 M7 7 V17 M11 4 V20 M15 8 V16 M19 11 V13', iconSize: 18, color: $r('app.color.ink') })
-                Text(this.noiseName()).fontSize(14).fontColor($r('app.color.ink'))
-              }
-            }.height(44).padding({ left: 18, right: 18 }).borderRadius(22)
-              .backgroundColor($r('app.color.paper')).border({ width: 1, color: $r('app.color.control_outline') })
-              .accessibilityText(`白噪音，${this.noiseName()}，点击切换`).onClick((): void => this.cycleNoise())
+            Row({ space: 10 }) {
+              this.companionCapsule()
+              Button({ type: ButtonType.Capsule }) {
+                Row({ space: 8 }) {
+                  LineIcon({ d: 'M3 10 V14 M7 7 V17 M11 4 V20 M15 8 V16 M19 11 V13', iconSize: 18, color: $r('app.color.ink') })
+                  Text(this.noiseName()).fontSize(14).fontColor($r('app.color.ink'))
+                }
+              }.height(44).padding({ left: 18, right: 18 }).borderRadius(22)
+                .backgroundColor($r('app.color.paper')).border({ width: 1, color: $r('app.color.control_outline') })
+                .accessibilityText(`白噪音，${this.noiseName()}，点击切换`).onClick((): void => this.cycleNoise())
+            }.alignItems(VerticalAlign.Center)
           }.width('100%')
           Column({ space: 18 }) {
             Stack() {
@@ -603,7 +606,7 @@ export struct HomeView {
           ForEach(this.weekDays, (day: DayTotal, index: number): void => {
             Column({ space: 8 }) {
               Blank()
-              Row().width(30).height(this.barHeight(day.minutes) / 140 * Math.max(140, this.tallWeekHeight - 130)).borderRadius(8)
+              Row().width(this.tall ? 30 : 18).height(this.barHeight(day.minutes) / 140 * Math.max(this.tall ? 140 : 100, this.tallWeekHeight - 130)).borderRadius(this.tall ? 8 : 6)
                 .backgroundColor(day.day === this.currentDay ? $r('app.color.ink') :
                   (day.minutes >= this.dailyGoalHours * 60 ? $r('app.color.report_heat_3') : $r('app.color.report_heat_1')))
               Text(['一', '二', '三', '四', '五', '六', '日'][index]).fontSize(12)
@@ -613,8 +616,8 @@ export struct HomeView {
           }, (day: DayTotal): string => day.day)
         }.width('100%')
       }
-    }.width('100%').height('100%').padding({ top: 20, bottom: 24, left: 30, right: 30 })
-      .backgroundColor($r('app.color.card')).borderRadius(28)
+    }.width('100%').height('100%').padding(this.tall ? { top: 20, bottom: 24, left: 30, right: 30 } : { top: 16, bottom: 18, left: 16, right: 16 })
+      .backgroundColor($r('app.color.card')).borderRadius(this.tall ? 28 : 22)
   }
 
   @Builder
@@ -675,82 +678,99 @@ export struct HomeView {
         }
       }.width('100%').alignItems(HorizontalAlign.Start)
       Button(this.pomodoroMinutes === 0 ? '开始 · 不限时' : `开始 · ${this.pomodoroMinutes} 分钟`)
-        .width('100%').height(64).borderRadius(32).fontSize(22)
+        .width('100%').height(this.tall ? 64 : 52).borderRadius(this.tall ? 32 : 26).fontSize(this.tall ? 22 : 18)
         .backgroundColor($r('app.color.ink')).fontColor($r('app.color.on_ink'))
         .accessibilityText('开始专注').onClick((): void => this.openRoute(Routes.FOCUS))
-    }.width('100%').padding(24).borderRadius(28).backgroundColor($r('app.color.paper'))
+    }.width('100%').padding(this.tall ? 24 : 16).borderRadius(this.tall ? 28 : 20).backgroundColor($r('app.color.paper'))
+  }
+
+  @Builder
+  tallGoalCard(): void {
+    if (this.showExamCard()) {
+      this.wideExam()
+    } else {
+      Column({ space: 14 }) {
+        Text(this.goalExamName.length > 0 ? '考试已结束，接着修行吧' : '长期修行，慢慢来')
+          .fontSize(20).fontWeight(FontWeight.Bold).fontColor($r('app.color.ink'))
+        Row({ space: 5 }) {
+          ForEach(this.examSegments, (segment: number): void => {
+            Row().layoutWeight(1).height(6).borderRadius(3)
+              .backgroundColor(segment < this.tails() ? $r('app.color.ink') : $r('app.color.line'))
+          }, (segment: number): string => `${segment}`)
+        }.width('100%')
+        Text(this.nextText()).fontSize(13).fontColor($r('app.color.muted'))
+        if (this.goalExamName.length === 0) {
+          Text('设定考试倒计时 ›').fontSize(13).fontColor($r('app.color.ink'))
+            .margin({ top: 4 }).onClick((): void => this.openGoalSetup())
+        }
+      }.width('100%').padding(this.tall ? 30 : 20).borderRadius(this.tall ? 28 : 22).backgroundColor($r('app.color.card'))
+    }
   }
 
   @Builder
   tallBody(): void {
     Scroll() {
-      Column({ space: 24 }) {
-        Column({ space: 22 }) {
+      Column({ space: this.tall ? 24 : 14 }) {
+        Column({ space: this.tall ? 22 : 14 }) {
           Flex({ wrap: FlexWrap.Wrap, justifyContent: FlexAlign.SpaceBetween }) {
-            Column({ space: 10 }) {
-              Text(this.dateText()).fontSize(15).letterSpacing(1).fontColor($r('app.color.muted'))
-              Text(this.greeting()).fontSize(34).fontWeight(FontWeight.Bold).letterSpacing(2).fontColor($r('app.color.ink'))
+            Column({ space: this.tall ? 10 : 6 }) {
+              Text(this.dateText()).fontSize(this.tall ? 15 : 13).letterSpacing(1).fontColor($r('app.color.muted'))
+              Text(this.greeting()).fontSize(this.tall ? 34 : 22).fontWeight(FontWeight.Bold).letterSpacing(this.tall ? 2 : 1).fontColor($r('app.color.ink'))
             }.alignItems(HorizontalAlign.Start)
-            Button({ type: ButtonType.Capsule }) {
-              Row({ space: 8 }) {
-                LineIcon({ d: 'M3 10 V14 M7 7 V17 M11 4 V20 M15 8 V16 M19 11 V13', iconSize: 18, color: $r('app.color.ink') })
-                Text(this.noiseName()).fontSize(14).fontColor($r('app.color.ink'))
-              }
-            }.height(44).padding({ left: 18, right: 18 }).borderRadius(22)
-              .backgroundColor($r('app.color.paper')).border({ width: 1, color: $r('app.color.control_outline') })
-              .accessibilityText(`白噪音，${this.noiseName()}，点击切换`).onClick((): void => this.cycleNoise())
+            Flex({ wrap: FlexWrap.Wrap, alignItems: ItemAlign.Center }) {
+              Row() {
+                this.companionCapsule()
+              }.margin({ right: 8 })
+              Button({ type: ButtonType.Capsule }) {
+                Row({ space: 8 }) {
+                  LineIcon({ d: 'M3 10 V14 M7 7 V17 M11 4 V20 M15 8 V16 M19 11 V13', iconSize: 18, color: $r('app.color.ink') })
+                  Text(this.noiseName()).fontSize(14).fontColor($r('app.color.ink'))
+                }
+              }.height(44).padding({ left: 18, right: 18 }).borderRadius(22)
+                .backgroundColor($r('app.color.paper')).border({ width: 1, color: $r('app.color.control_outline') })
+                .accessibilityText(`白噪音，${this.noiseName()}，点击切换`).onClick((): void => this.cycleNoise())
+            }
           }.width('100%')
-          Column({ space: 18 }) {
+          Column({ space: this.tall ? 18 : 10 }) {
             Stack() {
-              AningFox({ tails: this.tails(), foxSize: 272, breathing: true })
-            }.width(300).height(300).borderRadius(150).backgroundColor($r('app.color.paper'))
+              AningFox({ tails: this.tails(), foxSize: this.tall ? 272 : 128, breathing: true })
+            }.width(this.tall ? 300 : 148).height(this.tall ? 300 : 148).borderRadius(this.tall ? 150 : 74).backgroundColor($r('app.color.paper'))
               .border({ width: 1, color: $r('app.color.circle_outline') })
               .scale({ x: this.foxScale, y: this.foxScale })
               .accessibilityText(`轻触${this.foxName}互动`)
               .onClick((): void => this.touchFox())
             Text(`${this.foxName} · ${tailName(this.tails())}　${this.nextText()}`)
-              .fontSize(15).fontColor($r('app.color.muted'))
+              .fontSize(this.tall ? 15 : 13).fontColor($r('app.color.muted'))
             if (this.foxNoteIndex >= 0) {
               Text(foxTouchLine(this.foxNoteIndex, this.foxName))
                 .fontSize(14).fontColor($r('app.color.ink')).textAlign(TextAlign.Center)
             }
           }.width('100%').justifyContent(FlexAlign.Center)
           this.tallPicker()
-        }.width('100%').padding({ top: 36, left: 40, right: 40, bottom: 32 })
-          .backgroundColor($r('app.color.card_soft')).borderRadius(32)
-        Row({ space: 20 }) {
-          Column() {
+        }.width('100%').padding(this.tall ? { top: 36, left: 40, right: 40, bottom: 32 } : { top: 18, left: 16, right: 16, bottom: 18 })
+          .backgroundColor($r('app.color.card_soft')).borderRadius(this.tall ? 32 : 24)
+        if (this.tall) {
+          Row({ space: 20 }) {
+            Column() {
+              this.wideToday()
+            }.layoutWeight(1)
+            Column() {
+              this.tallGoalCard()
+            }.layoutWeight(1)
+          }.width('100%').alignItems(VerticalAlign.Top)
+        } else {
+          Column({ space: 12 }) {
             this.wideToday()
-          }.layoutWeight(1)
-          Column() {
-          if (this.showExamCard()) {
-            this.wideExam()
-          } else {
-            Column({ space: 14 }) {
-              Text(this.goalExamName.length > 0 ? '考试已结束，接着修行吧' : '长期修行，慢慢来')
-                .fontSize(20).fontWeight(FontWeight.Bold).fontColor($r('app.color.ink'))
-              Row({ space: 5 }) {
-                ForEach(this.examSegments, (segment: number): void => {
-                  Row().layoutWeight(1).height(6).borderRadius(3)
-                    .backgroundColor(segment < this.tails() ? $r('app.color.ink') : $r('app.color.line'))
-                }, (segment: number): string => `${segment}`)
-              }.width('100%')
-              Text(this.nextText()).fontSize(13).fontColor($r('app.color.muted'))
-              if (this.goalExamName.length === 0) {
-                Text('设定考试倒计时 ›').fontSize(13).fontColor($r('app.color.ink'))
-                  .margin({ top: 4 }).onClick((): void => this.openGoalSetup())
-              }
-            }.width('100%').padding(30).borderRadius(28).backgroundColor($r('app.color.card'))
-          }
-          }.layoutWeight(1)
-        }.width('100%').alignItems(VerticalAlign.Top)
+            this.tallGoalCard()
+          }.width('100%')
+        }
         Column() {
           this.tallWeek()
-        }.width('100%').layoutWeight(1).constraintSize({ minHeight: 280 })
-          .backgroundColor($r('app.color.card')).borderRadius(28)
+        }.width('100%').layoutWeight(1).constraintSize({ minHeight: this.tall ? 280 : 210 })
+          .backgroundColor($r('app.color.card')).borderRadius(this.tall ? 28 : 22)
           .onAreaChange((_oldArea: Area, area: Area): void => { this.tallWeekHeight = Number(area.height); })
       }.width('100%').constraintSize({ minHeight: this.contentHeight })
-        .padding({ top: 44, left: 48, right: 48, bottom: 48 })
+        .padding(this.tall ? { top: 44, left: 48, right: 48, bottom: 48 } : { top: 16, left: 16, right: 16, bottom: 20 })
     }.width('100%').height('100%').align(Alignment.Top).scrollBar(BarState.Off)
       .backgroundColor($r('app.color.paper'))
       .expandSafeArea([SafeAreaType.SYSTEM], [SafeAreaEdge.TOP, SafeAreaEdge.BOTTOM])
@@ -763,7 +783,7 @@ export struct HomeView {
   build() {
     if (this.wide) {
       this.wideBody()
-    } else if (this.tall) {
+    } else if (this.tall || isTablet()) {
       this.tallBody()
     } else {
     Stack() {

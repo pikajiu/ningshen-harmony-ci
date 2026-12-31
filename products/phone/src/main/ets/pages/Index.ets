@@ -206,7 +206,7 @@ struct Index {
             .onChange((index: number): void => { this.currentIndex = index; })
         }.width('100%').height('100%')
         } else {
-        Tabs({ barPosition: this.breakpoint === BREAKPOINT_LG ? BarPosition.Start : BarPosition.End, controller: this.tabsController }) {
+        Tabs({ barPosition: this.breakpoint === BREAKPOINT_LG ? BarPosition.Start : BarPosition.End, controller: this.tabsController, index: this.currentIndex }) {
           TabContent() {
             HomeView({ pickerVisible: $pickerVisible, onOpenPractice: () => {
               this.currentIndex = 1;
